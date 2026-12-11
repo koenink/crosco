@@ -82,14 +82,25 @@ function showCode(id){
   modal("Codegen n8n — v"+ver,`<p>${ws.length} workflow · pelanggaran aturan non-AI: <b class="${bad?"warn":"add"}">${bad}</b></p><ul>${ws.map(w=>`<li>${esc(w.name)} <span class="mu">${w.nodes.length} node</span></li>`).join("")}</ul><div class="row"><button class="pri" id="dl">Download JSON</button></div>${id?"<pre>"+esc(JSON.stringify(ws[0],null,2))+"</pre>":""}`);
   $("#dl").onclick=()=>Codegen.download(id?`graph-v${ver}-${id}.json`:`graph-v${ver}-all.json`,id?ws[0]:ws);
 }
+async function showBP(){
+  const h=await Blueprint.sha256(G),h0=await Blueprint.sha256(GRAPHS[ver]),ks=Object.keys(GRAPHS).sort(),i=ks.indexOf(ver),prev=i>0?GRAPHS[ks[i-1]]:null;
+  const pl=x=>x?`<p>${esc(x.from)} → ${esc(x.to)} · saran bump: <b class="${x.breaking?"warn":"add"}">${x.suggested_bump}</b></p><ul>${x.steps.map(s=>`<li class="${s.breaking?"warn":""}">${esc(s.type)} <small>${esc(JSON.stringify(Object.fromEntries(Object.entries(s).filter(([k])=>k!=="type"&&k!=="breaking"))))}</small></li>`).join("")||"<li>tidak ada langkah</li>"}</ul>`:'<p class="muted">Versi pertama.</p>';
+  modal("Blueprint v"+ver,`<h4>Hash SHA-256</h4><pre>${h}</pre><p class="${h===h0?"add":"warn"}">${h===h0?"Sama dengan versi tersimpan (immutable).":"Draft: berbeda dari v"+ver+" tersimpan — butuh versi baru."}</p>
+  <h4>Migration plan</h4>${pl(prev&&Blueprint.plan(prev,GRAPHS[ver]))}<h4>Rollback plan</h4>${pl(prev&&Blueprint.rollback(prev,GRAPHS[ver]))}
+  <h4>Drift checker</h4><p class="muted">Pilih JSON ekspor workflow n8n (satu atau array) untuk dibandingkan dengan codegen v${ver}.</p><input type="file" id="bf" accept=".json"><div id="bo"></div>`);
+  $("#bf").onchange=async e=>{try{const t=JSON.parse(await e.target.files[0].text()),r=await Blueprint.drift(G,Array.isArray(t)?t:[t]);
+    $("#bo").innerHTML="<ul>"+r.map(x=>`<li class="${x.status==="match"?"add":"warn"}">${x.status==="match"?"✓":"⚠"} ${esc(x.name)} — ${x.status}</li>`).join("")+"</ul>"}catch(err){toast("File tidak valid: "+err.message,true)}};
+}
+$("#bbp").onclick=showBP;
 function provOpts(x){return Providers.forSlot(x.slot).map(p=>{const ok=p.status==="approved";return`<option value="${p.id}" ${p.id===x.provider?"selected":""} ${ok?"":"disabled"}>${esc(p.label)}${p.open_source?" ⌂":""}${ok?"":" (menunggu review)"}</option>`}).join("")}
 function showProv(){
   modal("Provider custom",`<p class="muted">Provider HTTP/webhook yang mematuhi kontrak slot. Statusnya menunggu review — baru bisa dipilih setelah di-merge lewat PR.</p>
   <div class="row"><input id="pi" placeholder="id, mis. my-tts"><input id="pl" placeholder="Label"></div>
   <div class="row"><select id="ps">${Object.keys(SLOTS).map(k=>`<option value="${k}">${esc(SLOTS[k].label)} (${SLOTS[k].ai?"AI":"non-AI"})</option>`).join("")}</select><input id="pe" placeholder="ENV_URL_ENDPOINT"></div>
+  <div class="row"><textarea id="psm" rows="3" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:6px" placeholder='Contoh respons JSON untuk uji kontrak, mis. {"audio_url":"https://…","duration_s":3.2}'></textarea></div>
   <div class="row"><label><input type="checkbox" id="po"> open source</label></div>
   <div class="row"><button class="pri" id="pg">Daftarkan</button></div>`);
-  $("#pg").onclick=()=>{const m={id:$("#pi").value.trim(),label:$("#pl").value,slot:$("#ps").value,env:$("#pe").value.trim(),oss:$("#po").checked},err=Providers.register(m);
+  $("#pg").onclick=()=>{const m={id:$("#pi").value.trim(),label:$("#pl").value,slot:$("#ps").value,env:$("#pe").value.trim(),oss:$("#po").checked,sample:$("#psm").value},err=Providers.register(m);
     if(err)return toast(err,true);Codegen.download("provider-"+m.id+".json",Providers.get(m.id));$("#md").classList.remove("on");toast("Terdaftar (menunggu review). Manifest diunduh — taruh di providers/ lewat PR.");render()};
 }
 $("#bprov").onclick=showProv;$("#bexp").onclick=()=>Codegen.download("graph-v"+ver+"-draft.json",G);

@@ -13,7 +13,9 @@ function register(m){
   if(!SLOTS[m.slot])return"Pilih slot";
   if(!/^[A-Z][A-Z0-9_]*$/.test(m.env||""))return"Nama env: HURUF_BESAR_UNDERSCORE";
   if(!(m.label||"").trim())return"Label wajib diisi";
-  const p={id:m.id,slot:m.slot,label:m.label.trim(),ai:SLOTS[m.slot].ai,open_source:!!m.oss,custom:true,status:"pending-review",n8n:{type:"n8n-nodes-base.httpRequest",params:{url:"={{$env."+m.env+"}}"}},requires:{env:[m.env]}};
+  let smp;try{smp=JSON.parse(m.sample||"")}catch(e){return"Contoh respons bukan JSON valid"}
+  const ce=Contracts.io(m.slot,"out",smp);if(ce.length)return"Uji kontrak gagal: "+ce[0];
+  const p={contract_test:"passed",id:m.id,slot:m.slot,label:m.label.trim(),ai:SLOTS[m.slot].ai,open_source:!!m.oss,custom:true,status:"pending-review",n8n:{type:"n8n-nodes-base.httpRequest",params:{url:"={{$env."+m.env+"}}"}},requires:{env:[m.env]}};
   PROVIDERS.push(p);return null}
 window.Providers={get,forSlot,check,register};
 })();
