@@ -5,7 +5,7 @@ const AI=/langchain/;
 function prov(s){return s.provider&&window.Providers?Providers.get(s.provider):null}
 function typeFor(s){const pv=prov(s);let t=pv?pv.n8n.type:(T[s.icon]||"n8n-nodes-base.code");if(!s.ai&&AI.test(t))t="n8n-nodes-base.code";return t} /* aturan keras */
 function stage(g,n){
-  const nodes=[{name:"Trigger",type:"n8n-nodes-base.webhook",typeVersion:2,position:[0,0],parameters:{path:"cf/"+n.id,httpMethod:"POST"}}];
+  const nodes=[{name:"Trigger",type:"n8n-nodes-base.webhook",typeVersion:2,position:[0,0],parameters:{path:"cf/"+n.id,httpMethod:"POST",authentication:"headerAuth"}}];
   const conn={};let prev="Trigger";
   n.subNodes.forEach((s,i)=>{
     const type=typeFor(s),pv=prov(s),p={};
@@ -15,6 +15,10 @@ function stage(g,n){
     nodes.push({name:s.label,type,typeVersion:1,position:[220*(i+1),0],parameters:p,retryOnFail:true,maxTries:n.guardrails.retry.max,waitBetweenTries:n.guardrails.retry.wait_ms,notes:"ai="+s.ai+(s.provider?" provider="+s.provider:"")});
     conn[prev]={main:[[{node:s.label,type:"main",index:0}]]};prev=s.label;
   });
+  const rp="Report to control plane";
+  nodes.push({name:rp,type:"n8n-nodes-base.httpRequest",typeVersion:4,position:[220*(n.subNodes.length+1),0],notes:"ai=false report",
+    parameters:{method:"POST",url:"={{$('Trigger').first().json.body.callback_url}}",sendHeaders:true,headerParameters:{parameters:[{name:"x-run-token",value:"={{$('Trigger').first().json.body.run_token}}"}]},sendBody:true,specifyBody:"json",jsonBody:"={{ JSON.stringify({status:'succeeded',output:$json}) }}"}});
+  conn[prev]={main:[[{node:rp,type:"main",index:0}]]};
   return{name:"["+"v"+g.graph_version+"] "+n.label,nodes,connections:conn,settings:{executionTimeout:n.guardrails.timeout_s},meta:{graph_version:g.graph_version,stage:n.id,generated:"codegen (zero-AI)"}};
 }
 function all(g){return g.nodes.map(n=>stage(g,n))}

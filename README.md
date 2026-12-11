@@ -15,3 +15,7 @@ Sub-node bisa punya `slot` + `provider`. Manifest di `providers/registry.js` (+ 
 Aturan ditegakkan di server: validasi graf, bump semver sesuai migration plan, 2 approval (bukan pembuat), satu versi aktif, versi non-draft immutable (trigger), audit log append-only `model_calls = 0`.
 Auth saat ini STUB header (`x-user-id`, `x-role`) — ganti Better Auth + RBAC. Tes logika: `npm test`.
 `npm run seed` memuat graph/v*.json (versi terakhir aktif). UI: tombol ☁ Server → hubungkan, kirim draft, approve/activate/rollback, muat versi dari server. Set `ALLOW_ORIGIN` ke origin UI di luar dev.
+
+## Run via n8n
+Browser → API `/runs` → n8n webhook `/webhook/cf/<stage>` (header `x-cf-secret`). n8n melapor ke `callback_url` dengan `x-run-token` sekali pakai; run yang tak melapor sampai deadline ditandai `failed (timeout)`.
+Env: `N8N_BASE_URL`, `N8N_SHARED_SECRET`, `PUBLIC_API_URL`. Di n8n buat credential Header Auth (`x-cf-secret`) dan pasang ke node Trigger hasil codegen. Peran `operator`/`admin` boleh menjalankan run. SQL baru: `server/sql/002_runs.sql` (DB lama: jalankan manual).

@@ -11,5 +11,6 @@ async function call(m,p,b){
 }
 window.Api={cfg,load,save,
   list:()=>call("GET","/versions"),get:id=>call("GET","/versions/"+id),create:g=>call("POST","/versions",{graph:g}),
-  approve:(id,d)=>call("POST","/versions/"+id+"/approve",{decision:d}),activate:id=>call("POST","/versions/"+id+"/activate",{}),rollback:id=>call("POST","/versions/"+id+"/rollback",{})};
+  approve:(id,d)=>call("POST","/versions/"+id+"/approve",{decision:d}),activate:id=>call("POST","/versions/"+id+"/activate",{}),rollback:id=>call("POST","/versions/"+id+"/rollback",{}),
+  run:(stage,input)=>call("POST","/runs",{stage,input}),runs:stage=>call("GET","/runs?stage="+encodeURIComponent(stage))};
 })();

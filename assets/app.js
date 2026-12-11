@@ -52,7 +52,7 @@ function inspect(al){
     (e.condition.flag?`<div class="row"><button id="fl">${flags[e.condition.flag]?"Disable":"Enable"} loop</button></div>`:"")+`<div class="row"><button id="up">Aktifkan downstream</button></div>`;
     const f=$("#fl");if(f)f.onclick=()=>{flags[e.condition.flag]=!flags[e.condition.flag];render()};$("#up").onclick=()=>toggleOn(e.to);return}
   const n=node(sel.id),s=nstat(n.id);
-  el.innerHTML=`<h2>${n.icon} ${esc(n.label)} <small class="mu">v${n.version}</small></h2><p>Status: <b>${LBL[s]}</b></p><div class="row"><button class="pri" id="tg">${on[n.id]?"Matikan":"Nyalakan"}</button><button id="rn">▶ Run (dry)</button><button id="cg">Codegen</button></div>
+  el.innerHTML=`<h2>${n.icon} ${esc(n.label)} <small class="mu">v${n.version}</small></h2><p>Status: <b>${LBL[s]}</b></p><div class="row"><button class="pri" id="tg">${on[n.id]?"Matikan":"Nyalakan"}</button><button id="rn">▶ Run (dry)</button><button id="cg">Codegen</button>${Api.cfg.base?'<button id="rr">⚡ Run di n8n</button>':""}</div>
   <h3>Bobot</h3><p>${wt[n.id]==null?"auto":"locked "+wt[n.id]} → ${al.w&&al.w[n.id]!=null?al.w[n.id]+"%":"—"} <input type="number" id="wi" min="0" max="100" value="${wt[n.id]??""}" placeholder="auto"> <button id="wa">auto</button></p>
   <h3>Sub-node</h3><ul>${n.subNodes.map(x=>`<li>${x.icon} ${esc(x.label)} <span class="${x.ai?"ai":"no"}">${x.ai?"AI":"non-AI"}</span>${x.slot?`<br><select data-s="${x.id}" aria-label="Provider ${esc(x.label)}">${provOpts(x)}</select>`:""}</li>`).join("")}</ul>
   <h3>Depends on</h3><p>${n.dependsOn.map(d=>esc(node(d).label)).join(", ")||"—"}</p>
@@ -60,7 +60,7 @@ function inspect(al){
   <h3>Guardrails</h3><p class="mu">timeout ${n.guardrails.timeout_s}s · retry ${n.guardrails.retry.max}×</p>`;
   el.querySelectorAll("[data-s]").forEach(s=>s.onchange=()=>{const x=n.subNodes.find(y=>y.id===s.dataset.s),err=Providers.check(x.slot,s.value);
     if(err){toast(err,true);return render()}x.provider=s.value;toast(x.label+" → "+s.value+". Perubahan provider = patch bump; ekspor graf untuk PR.");render()});
-  $("#tg").onclick=()=>toggle(n.id);$("#rn").onclick=()=>dry([n.id]);$("#cg").onclick=()=>showCode(n.id);
+  $("#tg").onclick=()=>toggle(n.id);$("#rn").onclick=()=>dry([n.id]);$("#cg").onclick=()=>showCode(n.id);if($("#rr"))$("#rr").onclick=()=>showRun(n.id);
   $("#wi").onchange=ev=>{const v=ev.target.value;wt[n.id]=v===""?null:Math.max(0,Math.min(100,+v));const a=allocate();if(a.err){toast(a.err,true);wt[n.id]=n.defaultWeight}render()};
   $("#wa").onclick=()=>{wt[n.id]=null;render()};
 }
@@ -96,7 +96,7 @@ async function showSrv(){
   Api.load();const c=Api.cfg;
   modal("Server control plane",`<p class="muted">Auth masih stub (header) — hanya untuk dev. Ganti Better Auth sebelum produksi.</p>
   <div class="row"><input id="sb" placeholder="http://localhost:8080" value="${esc(c.base)}" style="flex:1"></div>
-  <div class="row"><input id="su" placeholder="user UUID" value="${esc(c.user)}" style="flex:1"><select id="sr">${["author","reviewer","admin"].map(r=>`<option ${r===c.role?"selected":""}>${r}</option>`).join("")}</select></div>
+  <div class="row"><input id="su" placeholder="user UUID" value="${esc(c.user)}" style="flex:1"><select id="sr">${["author","reviewer","operator","admin"].map(r=>`<option ${r===c.role?"selected":""}>${r}</option>`).join("")}</select></div>
   <div class="row"><button class="pri" id="sc">Hubungkan</button></div>
   <h4>Kirim graf saat ini sebagai draft</h4><div class="row"><input id="sn" placeholder="semver baru, mis. 1.3.0" size="14"><input id="sg" placeholder="changelog" style="flex:1"><button id="sp">Kirim</button></div><div id="sl"></div>`);
   const cfg=()=>{c.base=$("#sb").value.trim();c.user=$("#su").value.trim();c.role=$("#sr").value;Api.save()};
@@ -114,6 +114,12 @@ async function showSrv(){
   if(c.base)refresh();
 }
 $("#bsrv").onclick=showSrv;
+function showRun(id){
+  modal("Run di n8n — "+node(id).label,`<p class="muted">Dikirim lewat control plane ke n8n (versi aktif di server), bukan langsung dari browser. Input = payload kontrak stage ini.</p><textarea id="ri" rows="4" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:6px">{}</textarea><div class="row"><button class="pri" id="rs">Kirim run</button><button id="rf">Segarkan</button></div><div id="rl"></div>`);
+  const list=async()=>{try{const r=await Api.runs(id);$("#rl").innerHTML="<h4>Run terakhir</h4><ul>"+(r.map(x=>`<li class="${x.status==="succeeded"?"add":x.status==="failed"?"warn":""}">${esc(x.status)} <small class="muted">v${esc(x.graph_version)} · ${esc(new Date(x.created_at).toLocaleString())}${x.error?" · "+esc(x.error):""}</small></li>`).join("")||"<li>belum ada</li>")+"</ul>"}catch(e){$("#rl").innerHTML=`<p class="warn">${esc(e.message)}</p>`}};
+  $("#rs").onclick=async()=>{let inp;try{inp=JSON.parse($("#ri").value||"{}")}catch(e){return toast("Input bukan JSON valid",true)}try{await Api.run(id,inp);toast("Run dikirim.");list()}catch(e){toast(e.message,true)}};
+  $("#rf").onclick=list;list();
+}
 function provOpts(x){return Providers.forSlot(x.slot).map(p=>{const ok=p.status==="approved";return`<option value="${p.id}" ${p.id===x.provider?"selected":""} ${ok?"":"disabled"}>${esc(p.label)}${p.open_source?" ⌂":""}${ok?"":" (menunggu review)"}</option>`}).join("")}
 function showProv(){
   modal("Provider custom",`<p class="muted">Provider HTTP/webhook yang mematuhi kontrak slot. Statusnya menunggu review — baru bisa dipilih setelah di-merge lewat PR.</p>
@@ -139,5 +145,5 @@ $("#bdiff").onclick=showDiff;$("#bcode").onclick=()=>showCode(null);$("#brun").o
 $("#bfit").onclick=()=>{fit();render()};$("#mx").onclick=()=>$("#md").classList.remove("on");
 $("#md").onclick=e=>{if(e.target.id==="md")$("#md").classList.remove("on")};
 addEventListener("keydown",e=>{if(e.key==="Escape")$("#md").classList.remove("on")});
-const ks=Object.keys(GRAPHS).sort();fit();load(ks[ks.length-1]);
+Api.load();const ks=Object.keys(GRAPHS).sort();fit();load(ks[ks.length-1]);
 })();

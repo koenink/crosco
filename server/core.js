@@ -32,4 +32,19 @@ function activationCheck(creator,approvals){
   const ok=new Set(approvals.filter(a=>a.decision==="approve"&&a.user_id!==creator).map(a=>a.user_id));
   return ok.size>=2?null:"butuh 2 approval dari orang berbeda selain pembuat (ada "+ok.size+")";
 }
-module.exports={hash,validateGraph,checkBump,activationCheck};
+function validateRun(graph,stage,input){
+  const n=graph.nodes.find(x=>x.id===stage);if(!n)return{err:"stage tidak ada di graf aktif"};
+  if(input===undefined)input={};
+  if(typeof input!=="object"||input===null||Array.isArray(input))return{err:"input harus objek JSON"};
+  if(JSON.stringify(input).length>262144)return{err:"input > 256 KB"};
+  const inc=graph.edges.find(e=>e.to===stage&&e.direction!=="back");
+  if(inc&&!Object.keys(input).length)return{err:"stage ini butuh input kontrak "+inc.contract.name};
+  return{node:n,deadline_s:((n.guardrails&&n.guardrails.timeout_s)||300)+30};
+}
+const sha=t=>crypto.createHash("sha256").update(String(t)).digest("hex");
+const newToken=()=>{const t=crypto.randomBytes(24).toString("hex");return{token:t,hash:sha(t)}};
+const tokenOk=(t,h)=>{if(!t||!h)return false;const a=Buffer.from(sha(t)),b=Buffer.from(h);return a.length===b.length&&crypto.timingSafeEqual(a,b)};
+const buildDispatch=(run,graph,env)=>({url:env.n8n.replace(/\/+$/,"")+"/webhook/cf/"+run.stage,
+  headers:{"content-type":"application/json","x-cf-secret":env.secret},
+  body:JSON.stringify({run_id:run.id,stage:run.stage,graph_version:graph.graph_version,graph_hash:hash(graph),input:run.input,callback_url:env.pub.replace(/\/+$/,"")+"/runs/"+run.id+"/callback",run_token:run.token})});
+module.exports={hash,validateGraph,checkBump,activationCheck,validateRun,newToken,tokenOk,buildDispatch};
