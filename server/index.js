@@ -1,19 +1,22 @@
-/* API tipis control plane. Auth = STUB header (ganti Better Auth + RBAC). Tidak memanggil LLM/platform API. */
+/* API tipis control plane. Auth: Bearer token (server/auth.js); AUTH_STUB=1 hanya untuk dev. Tidak memanggil LLM/platform API. */
 const http=require("http"),{Pool}=require("pg"),core=require("./core");
+const auth=require("./auth"),LIM=auth.limiter(5,900000);
 const pool=new Pool({connectionString:process.env.DATABASE_URL}),U=/^[0-9a-f-]{36}$/i;
 const CORS={"access-control-allow-origin":process.env.ALLOW_ORIGIN||"*","access-control-allow-headers":"content-type,x-user-id,x-role","access-control-allow-methods":"GET,POST,OPTIONS"};
 const send=(r,c,o)=>{r.writeHead(c,{"content-type":"application/json",...CORS});r.end(JSON.stringify(o))};
 const read=q=>new Promise((ok,no)=>{let d="";q.on("data",c=>{d+=c;if(d.length>1048576)q.destroy()});q.on("end",()=>{try{ok(d?JSON.parse(d):{})}catch(e){no(e)}})});
 const fail=(c,m)=>Object.assign(new Error(m),{code_:c});
-const ROLES={create:["author","admin"],approve:["reviewer","admin"],activate:["admin"],rollback:["admin"],run:["operator","admin"]};
 const aud=(c,u,a,v,d)=>c.query("insert into audit_log(actor,action,version_id,detail) values($1,$2,$3,$4)",[u,a,v,d||{}]);
 async function tx(f){const c=await pool.connect();try{await c.query("begin");const r=await f(c);await c.query("commit");return r}catch(e){await c.query("rollback");throw e}finally{c.release()}}
 async function handle(q,s){
-  const url=new URL(q.url,"http://x"),p=url.pathname.split("/").filter(Boolean),m=q.method,u=q.headers["x-user-id"],role=q.headers["x-role"];
-  const need=a=>{if(!U.test(u||"")||!ROLES[a].includes(role))throw fail(403,"peran "+role+" tidak boleh "+a)};
-  if(m==="GET"&&p[0]==="versions"&&!p[1]){const r=await pool.query("select id,semver,status,graph_hash,changelog,created_at,activated_at from graph_versions order by created_at");return send(s,200,r.rows)}
-  if(m==="GET"&&p[0]==="active"){const r=await pool.query("select * from graph_versions where status='active'");return r.rows[0]?send(s,200,r.rows[0]):send(s,404,{error:"belum ada versi aktif"})}
-  if(m==="GET"&&p[0]==="versions"){const r=await pool.query("select * from graph_versions where id=$1",[p[1]]);if(!r.rows[0])throw fail(404,"tidak ada");
+  const url=new URL(q.url,"http://x"),p=url.pathname.split("/").filter(Boolean),m=q.method;let u,roles=[];
+  const bt=(q.headers.authorization||"").replace(/^Bearer /i,"");
+  if(bt){const pl=auth.verify(bt,process.env.JWT_SECRET||"");if(pl&&U.test(pl.sub||"")){const r=(await pool.query("select id,roles,active from users where id=$1",[pl.sub])).rows[0];if(r&&r.active){u=r.id;roles=r.roles}}}
+  else if(process.env.AUTH_STUB==="1"&&U.test(q.headers["x-user-id"]||"")){u=q.headers["x-user-id"];roles=[q.headers["x-role"]]}   /* hanya dev */
+  const need=a=>{if(!u)throw fail(401,"belum login / token tidak valid");if(!auth.can(roles,a))throw fail(403,"peran tidak boleh "+a)};
+  if(m==="GET"&&p[0]==="versions"&&!p[1]){need("read");const r=await pool.query("select id,semver,status,graph_hash,changelog,created_at,activated_at from graph_versions order by created_at");return send(s,200,r.rows)}
+  if(m==="GET"&&p[0]==="active"){need("read");const r=await pool.query("select * from graph_versions where status='active'");return r.rows[0]?send(s,200,r.rows[0]):send(s,404,{error:"belum ada versi aktif"})}
+  if(m==="GET"&&p[0]==="versions"){need("read");const r=await pool.query("select * from graph_versions where id=$1",[p[1]]);if(!r.rows[0])throw fail(404,"tidak ada");
     const v=r.rows[0];return send(s,200,{...v,hash_ok:core.hash(v.graph_json)===v.graph_hash})}
   if(m==="POST"&&p[0]==="versions"&&!p[1]){need("create");const g=(await read(q)).graph,errs=core.validateGraph(g);if(errs.length)throw fail(422,errs.join("; "));
     return send(s,201,await tx(async c=>{
@@ -36,13 +39,22 @@ async function handle(q,s){
       await c.query("update graph_versions set status='active',activated_at=now() where id=$1",[v.id]);
       await c.query("update graph_migrations set applied_at=now() where to_version=$1",[v.id]);await aud(c,u,rb?"rollback":"activate",v.id,{semver:v.semver});
       return{ok:true,active:v.semver,note:"jalankan codegen + drift check untuk versi ini"}}))}
+  if(m==="POST"&&p[0]==="auth"&&p[1]==="login"){const b=await read(q),em=String(b.email||"").trim().toLowerCase();
+    if(!LIM.hit((q.socket.remoteAddress||"")+"|"+em))throw fail(429,"terlalu banyak percobaan, coba lagi nanti");
+    const r=(await pool.query("select id,password_hash,roles,active from users where email=$1",[em])).rows[0],ok=auth.verifyPassword(String(b.password||""),r?r.password_hash:auth.DUMMY);
+    if(!r||!r.active||!ok)throw fail(401,"email atau password salah");
+    await aud(pool,r.id,"login",null,{});return send(s,200,{token:auth.sign({sub:r.id},process.env.JWT_SECRET,28800),roles:r.roles,email:em,expires_in:28800})}
+  if(m==="GET"&&p[0]==="auth"&&p[1]==="me"){need("read");return send(s,200,{id:u,roles})}
+  if(m==="POST"&&p[0]==="users"){need("manage_users");const b=await read(q),em=String(b.email||"").trim().toLowerCase(),rl=b.roles;
+    if(!/^[^@\s]+@[^@\s]+$/.test(em)||String(b.password||"").length<12||!Array.isArray(rl)||!rl.length||rl.some(r=>!auth.ROLES.includes(r)))throw fail(422,"email valid, password min 12 karakter, roles dari "+auth.ROLES.join("/"));
+    const r=await pool.query("insert into users(email,password_hash,roles) values($1,$2,$3) returning id",[em,auth.hashPassword(b.password),rl]);await aud(pool,u,"user_create",null,{user:r.rows[0].id,roles:rl});return send(s,201,{id:r.rows[0].id,email:em,roles:rl})}
   if(p[0]==="runs"&&p[1]&&!U.test(p[1]))throw fail(404,"run tidak ada");
   if(m==="POST"&&p[0]==="runs"&&p[2]==="callback"){const b=await read(q),r=(await pool.query("select * from runs where id=$1",[p[1]])).rows[0];
     if(!r||!core.tokenOk(q.headers["x-run-token"],r.token_hash))throw fail(403,"token run tidak valid");
     if(r.status!=="running")throw fail(409,"run sudah "+r.status);
     if(!["succeeded","failed"].includes(b.status))throw fail(422,"status harus succeeded|failed");
     return send(s,200,await tx(async c=>{await c.query("update runs set status=$2,output=$3,error=$4,finished_at=now() where id=$1",[r.id,b.status,b.output||null,b.error||null]);await aud(c,r.requested_by,"run_"+b.status,null,{run:r.id,stage:r.stage});return{ok:true}}))}
-  if(m==="GET"&&p[0]==="runs"){await pool.query("update runs set status='failed',error='timeout',finished_at=now() where status='running' and deadline<now()");
+  if(m==="GET"&&p[0]==="runs"){need("read");await pool.query("update runs set status='failed',error='timeout',finished_at=now() where status='running' and deadline<now()");
     const st=url.searchParams.get("stage"),r=await pool.query("select id,stage,graph_version,status,error,created_at,finished_at,output from runs "+(st?"where stage=$1 ":"")+"order by created_at desc limit 30",st?[st]:[]);return send(s,200,r.rows)}
   if(m==="POST"&&p[0]==="runs"&&!p[1]){need("run");const E=process.env;
     if(!E.N8N_BASE_URL||!E.N8N_SHARED_SECRET||!E.PUBLIC_API_URL)throw fail(503,"n8n belum dikonfigurasi (N8N_BASE_URL, N8N_SHARED_SECRET, PUBLIC_API_URL)");
@@ -56,4 +68,5 @@ async function handle(q,s){
     return send(s,202,{id:r.id,status:"running"})}
   throw fail(404,"rute tidak ada");
 }
+if(require.main===module&&process.env.AUTH_STUB!=="1"&&(process.env.JWT_SECRET||"").length<32){console.error("JWT_SECRET (min 32 karakter) wajib diisi.");process.exit(1)}
 if(require.main===module)http.createServer((q,s)=>q.method==="OPTIONS"?(s.writeHead(204,CORS),s.end()):handle(q,s).catch(e=>send(s,e.code_||(e.code==="23505"?409:500),{error:e.message}))).listen(process.env.PORT||8080,()=>console.log("control-plane API :"+(process.env.PORT||8080)));

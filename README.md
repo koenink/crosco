@@ -19,3 +19,7 @@ Auth saat ini STUB header (`x-user-id`, `x-role`) — ganti Better Auth + RBAC. 
 ## Run via n8n
 Browser → API `/runs` → n8n webhook `/webhook/cf/<stage>` (header `x-cf-secret`). n8n melapor ke `callback_url` dengan `x-run-token` sekali pakai; run yang tak melapor sampai deadline ditandai `failed (timeout)`.
 Env: `N8N_BASE_URL`, `N8N_SHARED_SECRET`, `PUBLIC_API_URL`. Di n8n buat credential Header Auth (`x-cf-secret`) dan pasang ke node Trigger hasil codegen. Peran `operator`/`admin` boleh menjalankan run. SQL baru: `server/sql/002_runs.sql` (DB lama: jalankan manual).
+
+## Auth & RBAC
+Login `POST /auth/login` → token Bearer (HS256, 8 jam); password scrypt; rate limit 5 percobaan/15 menit; user dicek aktif di DB tiap request (nonaktifkan user = token langsung mati). Peran: author (buat draft), reviewer (approve), operator (run), admin (aktivasi, rollback, kelola user). Semua endpoint kecuali login & callback run butuh login.
+Bootstrap admin: `PASSWORD='min-12-karakter' DATABASE_URL=… npm run create-user -- admin@contoh.id admin`. Wajib `JWT_SECRET` ≥32 karakter. `AUTH_STUB=1` hanya dev. SQL: `server/sql/003_users.sql`. Pemakaian HTTPS wajib di produksi.

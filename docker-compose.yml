@@ -8,7 +8,7 @@ services:
     image: node:20-alpine
     working_dir: /app
     volumes: [".:/app"]
-    environment: {DATABASE_URL: "postgres://postgres:dev@db:5432/factory", ALLOW_ORIGIN: "*", N8N_BASE_URL: "http://n8n:5678", N8N_SHARED_SECRET: "ganti-ini", PUBLIC_API_URL: "http://api:8080"}
+    environment: {DATABASE_URL: "postgres://postgres:dev@db:5432/factory", ALLOW_ORIGIN: "*", JWT_SECRET: "ganti-dengan-rahasia-acak-minimal-32-karakter",  N8N_BASE_URL: "http://n8n:5678", N8N_SHARED_SECRET: "ganti-ini", PUBLIC_API_URL: "http://api:8080"}
     command: sh -c "npm i --omit=dev && node server/index.js"
     ports: ["8080:8080"]
     depends_on: [db]

@@ -52,7 +52,7 @@ function inspect(al){
     (e.condition.flag?`<div class="row"><button id="fl">${flags[e.condition.flag]?"Disable":"Enable"} loop</button></div>`:"")+`<div class="row"><button id="up">Aktifkan downstream</button></div>`;
     const f=$("#fl");if(f)f.onclick=()=>{flags[e.condition.flag]=!flags[e.condition.flag];render()};$("#up").onclick=()=>toggleOn(e.to);return}
   const n=node(sel.id),s=nstat(n.id);
-  el.innerHTML=`<h2>${n.icon} ${esc(n.label)} <small class="mu">v${n.version}</small></h2><p>Status: <b>${LBL[s]}</b></p><div class="row"><button class="pri" id="tg">${on[n.id]?"Matikan":"Nyalakan"}</button><button id="rn">▶ Run (dry)</button><button id="cg">Codegen</button>${Api.cfg.base?'<button id="rr">⚡ Run di n8n</button>':""}</div>
+  el.innerHTML=`<h2>${n.icon} ${esc(n.label)} <small class="mu">v${n.version}</small></h2><p>Status: <b>${LBL[s]}</b></p><div class="row"><button class="pri" id="tg">${on[n.id]?"Matikan":"Nyalakan"}</button><button id="rn">▶ Run (dry)</button><button id="cg">Codegen</button>${Api.cfg.token?'<button id="rr">⚡ Run di n8n</button>':""}</div>
   <h3>Bobot</h3><p>${wt[n.id]==null?"auto":"locked "+wt[n.id]} → ${al.w&&al.w[n.id]!=null?al.w[n.id]+"%":"—"} <input type="number" id="wi" min="0" max="100" value="${wt[n.id]??""}" placeholder="auto"> <button id="wa">auto</button></p>
   <h3>Sub-node</h3><ul>${n.subNodes.map(x=>`<li>${x.icon} ${esc(x.label)} <span class="${x.ai?"ai":"no"}">${x.ai?"AI":"non-AI"}</span>${x.slot?`<br><select data-s="${x.id}" aria-label="Provider ${esc(x.label)}">${provOpts(x)}</select>`:""}</li>`).join("")}</ul>
   <h3>Depends on</h3><p>${n.dependsOn.map(d=>esc(node(d).label)).join(", ")||"—"}</p>
@@ -94,12 +94,12 @@ async function showBP(){
 $("#bbp").onclick=showBP;
 async function showSrv(){
   Api.load();const c=Api.cfg;
-  modal("Server control plane",`<p class="muted">Auth masih stub (header) — hanya untuk dev. Ganti Better Auth sebelum produksi.</p>
+  modal("Server control plane",`<p class="muted">Sesi disimpan di sessionStorage dan hilang saat tab ditutup.</p>
   <div class="row"><input id="sb" placeholder="http://localhost:8080" value="${esc(c.base)}" style="flex:1"></div>
-  <div class="row"><input id="su" placeholder="user UUID" value="${esc(c.user)}" style="flex:1"><select id="sr">${["author","reviewer","operator","admin"].map(r=>`<option ${r===c.role?"selected":""}>${r}</option>`).join("")}</select></div>
-  <div class="row"><button class="pri" id="sc">Hubungkan</button></div>
+  <div class="row"><input id="su" placeholder="email" value="${esc(c.email||"")}" style="flex:1"><input id="sw" type="password" placeholder="password" autocomplete="current-password" style="flex:1"></div>
+  <div class="row"><button class="pri" id="sc">Masuk</button>${c.token?`<span class="muted"> masuk: ${esc(c.email)} (${esc(c.roles.join(", "))})</span><button id="so">Keluar</button>`:""}</div>
   <h4>Kirim graf saat ini sebagai draft</h4><div class="row"><input id="sn" placeholder="semver baru, mis. 1.3.0" size="14"><input id="sg" placeholder="changelog" style="flex:1"><button id="sp">Kirim</button></div><div id="sl"></div>`);
-  const cfg=()=>{c.base=$("#sb").value.trim();c.user=$("#su").value.trim();c.role=$("#sr").value;Api.save()};
+  const cfg=()=>{c.base=$("#sb").value.trim();c.email=$("#su").value.trim();Api.save()};
   const ACT={approve:id=>Api.approve(id,"approve"),reject:id=>Api.approve(id,"reject"),activate:Api.activate,rollback:Api.rollback};
   const refresh=async()=>{cfg();try{const l=await Api.list();
     $("#sl").innerHTML="<h4>Versi di server</h4><ul>"+l.map(v=>`<li><b>${esc(v.semver)}</b> <span class="${v.status==="active"?"add":"muted"}">${esc(v.status)}</span> <small class="muted">${esc(v.graph_hash.slice(0,8))}</small><br>
@@ -108,10 +108,11 @@ async function showSrv(){
       if(b.dataset.a==="load"){const v=await Api.get(b.dataset.id);if(!v.hash_ok)toast("Peringatan: hash tidak cocok!",true);GRAPHS[v.semver]=v.graph_json;load(v.semver);$("#md").classList.remove("on");return toast("Memuat v"+v.semver+" dari server.")}
       await ACT[b.dataset.a](b.dataset.id);toast("Berhasil: "+b.dataset.a);refresh()}catch(e){toast(e.message,true)}})}
     catch(e){$("#sl").innerHTML=`<p class="warn">${esc(e.message)}</p>`}};
-  $("#sc").onclick=refresh;
+  $("#sc").onclick=async()=>{cfg();try{await Api.login(c.email,$("#sw").value);toast("Masuk sebagai "+c.email+" ("+c.roles.join(", ")+")")}catch(e){return toast(e.message,true)}showSrv()};
+  if($("#so"))$("#so").onclick=()=>{Api.logout();showSrv()};
   $("#sp").onclick=async()=>{cfg();try{const g=JSON.parse(JSON.stringify(G));g.graph_version=$("#sn").value.trim();g.changelog=$("#sg").value.trim()||"(tanpa changelog)";g.status="draft";
     const r=await Api.create(g);toast("Draft "+r.semver+" dibuat (saran bump: "+(r.suggested_bump||"—")+").");refresh()}catch(e){toast(e.message,true)}};
-  if(c.base)refresh();
+  if(c.base&&c.token)refresh();
 }
 $("#bsrv").onclick=showSrv;
 function showRun(id){
