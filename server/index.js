@@ -1,7 +1,8 @@
 /* API tipis control plane. Auth = STUB header (ganti Better Auth + RBAC). Tidak memanggil LLM/platform API. */
 const http=require("http"),{Pool}=require("pg"),core=require("./core");
 const pool=new Pool({connectionString:process.env.DATABASE_URL}),U=/^[0-9a-f-]{36}$/i;
-const send=(r,c,o)=>{r.writeHead(c,{"content-type":"application/json"});r.end(JSON.stringify(o))};
+const CORS={"access-control-allow-origin":process.env.ALLOW_ORIGIN||"*","access-control-allow-headers":"content-type,x-user-id,x-role","access-control-allow-methods":"GET,POST,OPTIONS"};
+const send=(r,c,o)=>{r.writeHead(c,{"content-type":"application/json",...CORS});r.end(JSON.stringify(o))};
 const read=q=>new Promise((ok,no)=>{let d="";q.on("data",c=>d+=c);q.on("end",()=>{try{ok(d?JSON.parse(d):{})}catch(e){no(e)}})});
 const fail=(c,m)=>Object.assign(new Error(m),{code_:c});
 const ROLES={create:["author","admin"],approve:["reviewer","admin"],activate:["admin"],rollback:["admin"]};
@@ -37,4 +38,4 @@ async function handle(q,s){
       return{ok:true,active:v.semver,note:"jalankan codegen + drift check untuk versi ini"}}))}
   throw fail(404,"rute tidak ada");
 }
-if(require.main===module)http.createServer((q,s)=>handle(q,s).catch(e=>send(s,e.code_||(e.code==="23505"?409:500),{error:e.message}))).listen(process.env.PORT||8080,()=>console.log("control-plane API :"+(process.env.PORT||8080)));
+if(require.main===module)http.createServer((q,s)=>q.method==="OPTIONS"?(s.writeHead(204,CORS),s.end()):handle(q,s).catch(e=>send(s,e.code_||(e.code==="23505"?409:500),{error:e.message}))).listen(process.env.PORT||8080,()=>console.log("control-plane API :"+(process.env.PORT||8080)));

@@ -14,3 +14,4 @@ Sub-node bisa punya `slot` + `provider`. Manifest di `providers/registry.js` (+ 
 `docker compose up` → Postgres 16 + pgvector + API (`:8080`). Skema: `server/sql/001_init.sql`.
 Aturan ditegakkan di server: validasi graf, bump semver sesuai migration plan, 2 approval (bukan pembuat), satu versi aktif, versi non-draft immutable (trigger), audit log append-only `model_calls = 0`.
 Auth saat ini STUB header (`x-user-id`, `x-role`) — ganti Better Auth + RBAC. Tes logika: `npm test`.
+`npm run seed` memuat graph/v*.json (versi terakhir aktif). UI: tombol ☁ Server → hubungkan, kirim draft, approve/activate/rollback, muat versi dari server. Set `ALLOW_ORIGIN` ke origin UI di luar dev.

@@ -92,6 +92,28 @@ async function showBP(){
     $("#bo").innerHTML="<ul>"+r.map(x=>`<li class="${x.status==="match"?"add":"warn"}">${x.status==="match"?"✓":"⚠"} ${esc(x.name)} — ${x.status}</li>`).join("")+"</ul>"}catch(err){toast("File tidak valid: "+err.message,true)}};
 }
 $("#bbp").onclick=showBP;
+async function showSrv(){
+  Api.load();const c=Api.cfg;
+  modal("Server control plane",`<p class="muted">Auth masih stub (header) — hanya untuk dev. Ganti Better Auth sebelum produksi.</p>
+  <div class="row"><input id="sb" placeholder="http://localhost:8080" value="${esc(c.base)}" style="flex:1"></div>
+  <div class="row"><input id="su" placeholder="user UUID" value="${esc(c.user)}" style="flex:1"><select id="sr">${["author","reviewer","admin"].map(r=>`<option ${r===c.role?"selected":""}>${r}</option>`).join("")}</select></div>
+  <div class="row"><button class="pri" id="sc">Hubungkan</button></div>
+  <h4>Kirim graf saat ini sebagai draft</h4><div class="row"><input id="sn" placeholder="semver baru, mis. 1.3.0" size="14"><input id="sg" placeholder="changelog" style="flex:1"><button id="sp">Kirim</button></div><div id="sl"></div>`);
+  const cfg=()=>{c.base=$("#sb").value.trim();c.user=$("#su").value.trim();c.role=$("#sr").value;Api.save()};
+  const ACT={approve:id=>Api.approve(id,"approve"),reject:id=>Api.approve(id,"reject"),activate:Api.activate,rollback:Api.rollback};
+  const refresh=async()=>{cfg();try{const l=await Api.list();
+    $("#sl").innerHTML="<h4>Versi di server</h4><ul>"+l.map(v=>`<li><b>${esc(v.semver)}</b> <span class="${v.status==="active"?"add":"muted"}">${esc(v.status)}</span> <small class="muted">${esc(v.graph_hash.slice(0,8))}</small><br>
+      <button data-a="load" data-id="${v.id}">Muat</button>${v.status==="draft"?`<button data-a="approve" data-id="${v.id}">Approve</button><button data-a="reject" data-id="${v.id}">Reject</button><button data-a="activate" data-id="${v.id}">Activate</button>`:""}${v.status==="deprecated"?`<button data-a="rollback" data-id="${v.id}">Rollback</button>`:""}</li>`).join("")+"</ul>";
+    $("#sl").querySelectorAll("[data-a]").forEach(b=>b.onclick=async()=>{try{
+      if(b.dataset.a==="load"){const v=await Api.get(b.dataset.id);if(!v.hash_ok)toast("Peringatan: hash tidak cocok!",true);GRAPHS[v.semver]=v.graph_json;load(v.semver);$("#md").classList.remove("on");return toast("Memuat v"+v.semver+" dari server.")}
+      await ACT[b.dataset.a](b.dataset.id);toast("Berhasil: "+b.dataset.a);refresh()}catch(e){toast(e.message,true)}})}
+    catch(e){$("#sl").innerHTML=`<p class="warn">${esc(e.message)}</p>`}};
+  $("#sc").onclick=refresh;
+  $("#sp").onclick=async()=>{cfg();try{const g=JSON.parse(JSON.stringify(G));g.graph_version=$("#sn").value.trim();g.changelog=$("#sg").value.trim()||"(tanpa changelog)";g.status="draft";
+    const r=await Api.create(g);toast("Draft "+r.semver+" dibuat (saran bump: "+(r.suggested_bump||"—")+").");refresh()}catch(e){toast(e.message,true)}};
+  if(c.base)refresh();
+}
+$("#bsrv").onclick=showSrv;
 function provOpts(x){return Providers.forSlot(x.slot).map(p=>{const ok=p.status==="approved";return`<option value="${p.id}" ${p.id===x.provider?"selected":""} ${ok?"":"disabled"}>${esc(p.label)}${p.open_source?" ⌂":""}${ok?"":" (menunggu review)"}</option>`}).join("")}
 function showProv(){
   modal("Provider custom",`<p class="muted">Provider HTTP/webhook yang mematuhi kontrak slot. Statusnya menunggu review — baru bisa dipilih setelah di-merge lewat PR.</p>

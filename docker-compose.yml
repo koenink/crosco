@@ -8,7 +8,7 @@ services:
     image: node:20-alpine
     working_dir: /app
     volumes: [".:/app"]
-    environment: {DATABASE_URL: "postgres://postgres:dev@db:5432/factory"}
+    environment: {DATABASE_URL: "postgres://postgres:dev@db:5432/factory", ALLOW_ORIGIN: "*"}
     command: sh -c "npm i --omit=dev && node server/index.js"
     ports: ["8080:8080"]
     depends_on: [db]
