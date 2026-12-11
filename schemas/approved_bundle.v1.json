@@ -1,0 +1,77 @@
+{
+  "type": "object",
+  "required": [
+    "plan_id",
+    "items",
+    "qc"
+  ],
+  "properties": {
+    "plan_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "platform",
+          "deliverable"
+        ],
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "instagram",
+              "tiktok",
+              "youtube",
+              "x",
+              "linkedin"
+            ]
+          },
+          "deliverable": {
+            "type": "string",
+            "enum": [
+              "text",
+              "video",
+              "image"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "asset_urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "qc": {
+      "type": "object",
+      "required": [
+        "score",
+        "passed"
+      ],
+      "properties": {
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "passed": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "approved_by": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

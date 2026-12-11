@@ -1,0 +1,61 @@
+{
+  "type": "object",
+  "required": [
+    "id",
+    "brief_id",
+    "angle",
+    "items"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "brief_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "angle": {
+      "type": "string",
+      "minLength": 1
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "platform",
+          "deliverable",
+          "brief"
+        ],
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "instagram",
+              "tiktok",
+              "youtube",
+              "x",
+              "linkedin"
+            ]
+          },
+          "deliverable": {
+            "type": "string",
+            "enum": [
+              "text",
+              "video",
+              "image"
+            ]
+          },
+          "brief": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "additionalProperties": false
+}

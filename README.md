@@ -23,3 +23,6 @@ Env: `N8N_BASE_URL`, `N8N_SHARED_SECRET`, `PUBLIC_API_URL`. Di n8n buat credenti
 ## Auth & RBAC
 Login `POST /auth/login` → token Bearer (HS256, 8 jam); password scrypt; rate limit 5 percobaan/15 menit; user dicek aktif di DB tiap request (nonaktifkan user = token langsung mati). Peran: author (buat draft), reviewer (approve), operator (run), admin (aktivasi, rollback, kelola user). Semua endpoint kecuali login & callback run butuh login.
 Bootstrap admin: `PASSWORD='min-12-karakter' DATABASE_URL=… npm run create-user -- admin@contoh.id admin`. Wajib `JWT_SECRET` ≥32 karakter. `AUTH_STUB=1` hanya dev. SQL: `server/sql/003_users.sql`. Pemakaian HTTPS wajib di produksi.
+
+## Kontrak payload
+`schemas/*.v*.json` (subset JSON Schema) + `schemas/fixtures/*.json` (contoh valid & invalid). Ditegakkan di: UI (edge → **Uji kontrak**), `validateGraph` (schema_ref harus ada), `/runs` (input vs edge masuk) dan callback run (output vs edge keluar; tak sesuai → run `failed`). Ubah skema → `npm run embed` → `npm test`. `Contracts.compat()` mendeteksi perubahan breaking.

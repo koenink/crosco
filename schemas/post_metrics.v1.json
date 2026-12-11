@@ -1,0 +1,57 @@
+{
+  "type": "object",
+  "required": [
+    "post_id",
+    "platform",
+    "collected_at",
+    "metrics"
+  ],
+  "properties": {
+    "post_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "platform": {
+      "type": "string",
+      "enum": [
+        "instagram",
+        "tiktok",
+        "youtube",
+        "x",
+        "linkedin"
+      ]
+    },
+    "collected_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "metrics": {
+      "type": "object",
+      "required": [
+        "impressions",
+        "likes",
+        "comments"
+      ],
+      "properties": {
+        "impressions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "likes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "comments": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "shares": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

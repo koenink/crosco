@@ -1,0 +1,31 @@
+{
+  "valid": {
+    "id": "p1",
+    "brief_id": "b1",
+    "angle": "Edukasi",
+    "items": [
+      {
+        "platform": "tiktok",
+        "deliverable": "video",
+        "brief": "Video 30 detik"
+      }
+    ]
+  },
+  "invalid": [
+    {
+      "value": {
+        "id": "p1",
+        "brief_id": "b1",
+        "angle": "Edukasi",
+        "items": [
+          {
+            "platform": "myspace",
+            "deliverable": "video",
+            "brief": "Video 30 detik"
+          }
+        ]
+      },
+      "expect": "salah satu dari"
+    }
+  ]
+}

@@ -16,9 +16,10 @@ console.log("semua tes lolos");
 require("../assets/codegen.js");
 const ra=GRAPHS["1.2.0"];
 assert(core.validateRun(ra,"zzz",{}).err);assert(core.validateRun(ra,"planner",{}).err);
-assert(core.validateRun(ra,"planner",[1]).err);assert.ok(core.validateRun(ra,"planner",{brief:{a:1}}).node);
+assert(core.validateRun(ra,"planner",[1]).err);const fx=n=>JSON.parse(require("fs").readFileSync(__dirname+"/../schemas/fixtures/"+n+".json")).valid;
+assert.ok(core.validateRun(ra,"planner",fx("research_brief.v2")).node);assert(core.validateRun(ra,"planner",{brief:{a:1}}).err);
 assert.ok(core.validateRun(ra,"research",undefined).node);                    // research: input opsional (edge balik)
-assert.strictEqual(core.validateRun(ra,"qc",{x:1}).deadline_s,120);
+assert.strictEqual(core.validateRun(ra,"qc",fx("draft_bundle.v1")).deadline_s,120);
 const tk=core.newToken();assert(core.tokenOk(tk.token,tk.hash));assert(!core.tokenOk("salah",tk.hash));assert(!core.tokenOk(null,tk.hash));
 const d=core.buildDispatch({id:"r1",stage:"planner",input:{a:1},token:tk.token},ra,{n8n:"http://n8n:5678/",secret:"s",pub:"http://api/"});
 assert.strictEqual(d.url,"http://n8n:5678/webhook/cf/planner");assert.strictEqual(JSON.parse(d.body).callback_url,"http://api/runs/r1/callback");

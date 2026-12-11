@@ -49,8 +49,8 @@ function render(){
 function inspect(al){
   const el=$("#ins");if(!sel){el.innerHTML='<h2>Inspector</h2><p class="mu">Klik node atau edge. Topologi terkunci — ubah lewat PR versi baru.</p><p class="mu" style="margin-top:8px">Edge: hijau = mengalir · abu putus = salah satu OFF · merah putus = blocked · kuning = dimatikan flag.</p>';return}
   if(sel.t==="e"){const e=G.edges.find(x=>x.id===sel.id);el.innerHTML=`<h2>${esc(e.id)}</h2><p>Status: <b>${estat(e)}</b></p><h3>Kontrak</h3><p>${esc(e.contract.name)}<br><span class="mu">${esc(e.contract.schema_ref)}</span></p><h3>Kondisi</h3><p>${esc(e.condition.type)}${e.condition.flag?" · "+esc(e.condition.flag)+" = "+flags[e.condition.flag]:""}</p>`+
-    (e.condition.flag?`<div class="row"><button id="fl">${flags[e.condition.flag]?"Disable":"Enable"} loop</button></div>`:"")+`<div class="row"><button id="up">Aktifkan downstream</button></div>`;
-    const f=$("#fl");if(f)f.onclick=()=>{flags[e.condition.flag]=!flags[e.condition.flag];render()};$("#up").onclick=()=>toggleOn(e.to);return}
+    (e.condition.flag?`<div class="row"><button id="fl">${flags[e.condition.flag]?"Disable":"Enable"} loop</button></div>`:"")+`<div class="row"><button id="up">Aktifkan downstream</button><button id="ck">Uji kontrak</button></div>`;
+    const f=$("#fl");if(f)f.onclick=()=>{flags[e.condition.flag]=!flags[e.condition.flag];render()};$("#up").onclick=()=>toggleOn(e.to);$("#ck").onclick=()=>showContract(e);return}
   const n=node(sel.id),s=nstat(n.id);
   el.innerHTML=`<h2>${n.icon} ${esc(n.label)} <small class="mu">v${n.version}</small></h2><p>Status: <b>${LBL[s]}</b></p><div class="row"><button class="pri" id="tg">${on[n.id]?"Matikan":"Nyalakan"}</button><button id="rn">▶ Run (dry)</button><button id="cg">Codegen</button>${Api.cfg.token?'<button id="rr">⚡ Run di n8n</button>':""}</div>
   <h3>Bobot</h3><p>${wt[n.id]==null?"auto":"locked "+wt[n.id]} → ${al.w&&al.w[n.id]!=null?al.w[n.id]+"%":"—"} <input type="number" id="wi" min="0" max="100" value="${wt[n.id]??""}" placeholder="auto"> <button id="wa">auto</button></p>
@@ -120,6 +120,12 @@ function showRun(id){
   const list=async()=>{try{const r=await Api.runs(id);$("#rl").innerHTML="<h4>Run terakhir</h4><ul>"+(r.map(x=>`<li class="${x.status==="succeeded"?"add":x.status==="failed"?"warn":""}">${esc(x.status)} <small class="muted">v${esc(x.graph_version)} · ${esc(new Date(x.created_at).toLocaleString())}${x.error?" · "+esc(x.error):""}</small></li>`).join("")||"<li>belum ada</li>")+"</ul>"}catch(e){$("#rl").innerHTML=`<p class="warn">${esc(e.message)}</p>`}};
   $("#rs").onclick=async()=>{let inp;try{inp=JSON.parse($("#ri").value||"{}")}catch(e){return toast("Input bukan JSON valid",true)}try{await Api.run(id,inp);toast("Run dikirim.");list()}catch(e){toast(e.message,true)}};
   $("#rf").onclick=list;list();
+}
+function showContract(e){
+  const s=SCHEMAS[e.contract.schema_ref];if(!s)return toast("Schema tidak ada di schemas/embedded.js",true);
+  modal("Kontrak "+e.contract.name,`<p class="muted">${esc(e.contract.schema_ref)}</p><p>Wajib: ${esc((s.required||[]).join(", "))}</p><textarea id="ct" rows="6" style="width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:6px;font:12px ui-monospace,Menlo,monospace">{}</textarea><div class="row"><button class="pri" id="cv2">Validasi</button></div><div id="co"></div>`);
+  $("#cv2").onclick=()=>{let v;try{v=JSON.parse($("#ct").value)}catch(x){return toast("Bukan JSON valid",true)}const er=Contracts.schema(s,v);
+    $("#co").innerHTML=er.length?"<ul>"+er.map(x=>`<li class="warn">${esc(x)}</li>`).join("")+"</ul>":'<p class="add">✓ Sesuai kontrak</p>'};
 }
 function provOpts(x){return Providers.forSlot(x.slot).map(p=>{const ok=p.status==="approved";return`<option value="${p.id}" ${p.id===x.provider?"selected":""} ${ok?"":"disabled"}>${esc(p.label)}${p.open_source?" ⌂":""}${ok?"":" (menunggu review)"}</option>`}).join("")}
 function showProv(){

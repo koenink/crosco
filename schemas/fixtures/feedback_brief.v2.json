@@ -1,0 +1,32 @@
+{
+  "valid": {
+    "hypotheses": [
+      {
+        "statement": "Hook pertanyaan unggul",
+        "evidence": "2:1 engagement",
+        "confidence": 0.7
+      }
+    ],
+    "based_on_posts": [
+      "x1"
+    ]
+  },
+  "invalid": [
+    {
+      "value": {
+        "hypotheses": [
+          {
+            "statement": "Hook pertanyaan unggul",
+            "evidence": "2:1 engagement",
+            "confidence": 0.7
+          }
+        ],
+        "based_on_posts": [
+          "x1"
+        ],
+        "ekstra": 1
+      },
+      "expect": "tak dikenal"
+    }
+  ]
+}

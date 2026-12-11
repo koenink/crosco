@@ -1,0 +1,37 @@
+{
+  "valid": {
+    "id": "b1",
+    "topic": "Hook pertanyaan",
+    "summary": "Ringkasan riset yang cukup panjang.",
+    "sources": [
+      {
+        "url": "https://contoh.id/a",
+        "title": "A"
+      }
+    ]
+  },
+  "invalid": [
+    {
+      "value": {
+        "id": "b1",
+        "summary": "Ringkasan riset yang cukup panjang.",
+        "sources": [
+          {
+            "url": "https://contoh.id/a",
+            "title": "A"
+          }
+        ]
+      },
+      "expect": "wajib ada topic"
+    },
+    {
+      "value": {
+        "id": "b1",
+        "topic": "Hook pertanyaan",
+        "summary": "Ringkasan riset yang cukup panjang.",
+        "sources": []
+      },
+      "expect": "minimal 1 item"
+    }
+  ]
+}

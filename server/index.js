@@ -53,6 +53,8 @@ async function handle(q,s){
     if(!r||!core.tokenOk(q.headers["x-run-token"],r.token_hash))throw fail(403,"token run tidak valid");
     if(r.status!=="running")throw fail(409,"run sudah "+r.status);
     if(!["succeeded","failed"].includes(b.status))throw fail(422,"status harus succeeded|failed");
+    if(b.status==="succeeded"){const gv=(await pool.query("select graph_json from graph_versions where semver=$1",[r.graph_version])).rows[0],er=gv?core.checkPayload(gv.graph_json,r.stage,"out",b.output):["versi graf run tidak ditemukan"];
+      if(er.length){b.status="failed";b.error="kontrak output tidak valid: "+er.slice(0,3).join("; ")}}
     return send(s,200,await tx(async c=>{await c.query("update runs set status=$2,output=$3,error=$4,finished_at=now() where id=$1",[r.id,b.status,b.output||null,b.error||null]);await aud(c,r.requested_by,"run_"+b.status,null,{run:r.id,stage:r.stage});return{ok:true}}))}
   if(m==="GET"&&p[0]==="runs"){need("read");await pool.query("update runs set status='failed',error='timeout',finished_at=now() where status='running' and deadline<now()");
     const st=url.searchParams.get("stage"),r=await pool.query("select id,stage,graph_version,status,error,created_at,finished_at,output from runs "+(st?"where stage=$1 ":"")+"order by created_at desc limit 30",st?[st]:[]);return send(s,200,r.rows)}

@@ -1,0 +1,27 @@
+{
+  "valid": {
+    "post_id": "x1",
+    "platform": "x",
+    "collected_at": "2026-12-11T00:00:00Z",
+    "metrics": {
+      "impressions": 100,
+      "likes": 5,
+      "comments": 1
+    }
+  },
+  "invalid": [
+    {
+      "value": {
+        "post_id": "x1",
+        "platform": "x",
+        "collected_at": "2026-12-11T00:00:00Z",
+        "metrics": {
+          "impressions": 100,
+          "likes": -1,
+          "comments": 1
+        }
+      },
+      "expect": "minimal 0"
+    }
+  ]
+}

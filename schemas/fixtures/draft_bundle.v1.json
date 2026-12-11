@@ -1,0 +1,21 @@
+{
+  "valid": {
+    "plan_id": "p1",
+    "items": [
+      {
+        "platform": "instagram",
+        "deliverable": "text",
+        "text": "Halo dunia"
+      }
+    ]
+  },
+  "invalid": [
+    {
+      "value": {
+        "plan_id": "p1",
+        "items": "x"
+      },
+      "expect": "harus array"
+    }
+  ]
+}
