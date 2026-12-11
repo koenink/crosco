@@ -9,3 +9,8 @@ Living flowchart, **zero-AI** control plane. Buka `index.html` (atau GitHub Page
 
 ## Provider (slot)
 Sub-node bisa punya `slot` + `provider`. Manifest di `providers/registry.js` (+ `providers/*.json`). Slot non-AI menolak provider AI; provider custom berstatus `pending-review` sampai di-merge via PR.
+
+## Backend (Fase 1)
+`docker compose up` → Postgres 16 + pgvector + API (`:8080`). Skema: `server/sql/001_init.sql`.
+Aturan ditegakkan di server: validasi graf, bump semver sesuai migration plan, 2 approval (bukan pembuat), satu versi aktif, versi non-draft immutable (trigger), audit log append-only `model_calls = 0`.
+Auth saat ini STUB header (`x-user-id`, `x-role`) — ganti Better Auth + RBAC. Tes logika: `npm test`.

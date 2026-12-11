@@ -13,7 +13,7 @@ function plan(a,b){
     if(canon(x.guardrails)!==canon(y.guardrails))s.push({type:"set_guardrails",node:m.id,value:y.guardrails});
     if(canon(x.dependsOn)!==canon(y.dependsOn))s.push({type:"change_dependency",node:m.id,breaking:true});
     const sa=by(x.subNodes),sb=by(y.subNodes);
-    y.subNodes.forEach(q=>{const o=sa[q.id];if(!o)s.push({type:"add_subnode",node:m.id,id:q.id});else if(o.provider!==q.provider)s.push({type:"change_provider",node:m.id,id:q.id,from:o.provider||null,to:q.provider||null})});
+    y.subNodes.forEach(q=>{const o=sa[q.id];if(!o)s.push({type:"add_subnode",node:m.id,id:q.id});else if(q.slot&&!o.slot)s.push({type:"add_slot",node:m.id,id:q.id,to:q.provider});else if(o.provider!==q.provider)s.push({type:"change_provider",node:m.id,id:q.id,from:o.provider||null,to:q.provider||null})});
     x.subNodes.forEach(q=>{if(!sb[q.id])s.push({type:"remove_subnode",node:m.id,id:q.id,breaking:true})});});
   d.edges.added.forEach(id=>s.push({type:"add_edge",id}));
   d.edges.removed.forEach(id=>s.push({type:"remove_edge",id,breaking:true}));
@@ -21,7 +21,7 @@ function plan(a,b){
     if(x.contract.schema_ref!==y.contract.schema_ref)s.push({type:"migrate_contract",id:m.id,from:x.contract.schema_ref,to:y.contract.schema_ref,breaking:true});
     if(canon(x.condition)!==canon(y.condition))s.push({type:"set_condition",id:m.id,value:y.condition})});
   const T=t=>s.some(q=>t.includes(q.type));
-  const bump=d.breaking||s.some(q=>q.breaking)?"major":T(["add_node","add_edge","add_subnode"])?"minor":s.length?"patch":"none";
+  const bump=d.breaking||s.some(q=>q.breaking)?"major":T(["add_node","add_edge","add_subnode","add_slot"])?"minor":s.length?"patch":"none";
   return{from:a.graph_version,to:b.graph_version,breaking:bump==="major",suggested_bump:bump,steps:s};
 }
 const rollback=(a,b)=>plan(b,a);

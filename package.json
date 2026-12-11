@@ -1,0 +1,1 @@
+{"name":"content-factory-control-room","private":true,"scripts":{"start":"node server/index.js","test":"node server/test.js"},"dependencies":{"pg":"^8.11.0"}}
