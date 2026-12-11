@@ -1,0 +1,20 @@
+{
+  "id": "http-fetch",
+  "slot": "ingest",
+  "label": "HTTP fetch",
+  "ai": false,
+  "open_source": true,
+  "custom": false,
+  "status": "approved",
+  "n8n": {
+    "type": "n8n-nodes-base.httpRequest",
+    "params": {
+      "url": "={{$env.SOURCES_URL}}"
+    }
+  },
+  "requires": {
+    "env": [
+      "SOURCES_URL"
+    ]
+  }
+}

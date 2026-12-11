@@ -1,0 +1,16 @@
+{
+  "id": "rss-reader",
+  "slot": "ingest",
+  "label": "RSS reader",
+  "ai": false,
+  "open_source": true,
+  "custom": false,
+  "status": "approved",
+  "n8n": {
+    "type": "n8n-nodes-base.rssFeedRead",
+    "params": {}
+  },
+  "requires": {
+    "env": []
+  }
+}

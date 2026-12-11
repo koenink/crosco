@@ -1,0 +1,30 @@
+{
+  "research→planner": {
+    "name": "brief.json",
+    "schema_ref": "schemas/research_brief.v2.json"
+  },
+  "planner→production": {
+    "name": "production_plan.json",
+    "schema_ref": "schemas/production_plan.v1.json"
+  },
+  "production→qc": {
+    "name": "draft_bundle.json",
+    "schema_ref": "schemas/draft_bundle.v1.json"
+  },
+  "qc→human": {
+    "name": "approved_bundle.json",
+    "schema_ref": "schemas/approved_bundle.v1.json"
+  },
+  "human→publish": {
+    "name": "approved_bundle.json",
+    "schema_ref": "schemas/approved_bundle.v1.json"
+  },
+  "publish→feedback": {
+    "name": "post_metrics.json",
+    "schema_ref": "schemas/post_metrics.v1.json"
+  },
+  "feedback→research": {
+    "name": "feedback_brief.json",
+    "schema_ref": "schemas/feedback_brief.v2.json"
+  }
+}

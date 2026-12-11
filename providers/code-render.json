@@ -1,0 +1,16 @@
+{
+  "id": "code-render",
+  "slot": "render",
+  "label": "Code node",
+  "ai": false,
+  "open_source": true,
+  "custom": false,
+  "status": "approved",
+  "n8n": {
+    "type": "n8n-nodes-base.code",
+    "params": {}
+  },
+  "requires": {
+    "env": []
+  }
+}

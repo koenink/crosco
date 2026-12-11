@@ -1,0 +1,18 @@
+{
+  "id": "ffmpeg",
+  "slot": "render",
+  "label": "FFmpeg",
+  "ai": false,
+  "open_source": true,
+  "custom": false,
+  "status": "approved",
+  "n8n": {
+    "type": "n8n-nodes-base.executeCommand",
+    "params": {
+      "command": "ffmpeg"
+    }
+  },
+  "requires": {
+    "env": []
+  }
+}

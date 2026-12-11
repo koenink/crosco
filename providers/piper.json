@@ -1,0 +1,20 @@
+{
+  "id": "piper",
+  "slot": "tts",
+  "label": "Piper (lokal)",
+  "ai": true,
+  "open_source": true,
+  "custom": false,
+  "status": "approved",
+  "n8n": {
+    "type": "n8n-nodes-base.httpRequest",
+    "params": {
+      "url": "={{$env.PIPER_URL}}"
+    }
+  },
+  "requires": {
+    "env": [
+      "PIPER_URL"
+    ]
+  }
+}

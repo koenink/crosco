@@ -1,0 +1,496 @@
+{
+  "graph_version": "1.1.0",
+  "status": "deprecated",
+  "changelog": "Feedback loop bisa di-disable via flag; sub-node compositing; timeout production naik.",
+  "nodes": [
+    {
+      "id": "research",
+      "type": "stage",
+      "label": "Research",
+      "icon": "🔬",
+      "version": "1.1.0",
+      "position": {
+        "x": 40,
+        "y": 40
+      },
+      "defaultEnabled": true,
+      "defaultWeight": 60,
+      "dependsOn": [],
+      "requirements": {
+        "env": [
+          "SOURCES_API",
+          "FEEDBACK_BRIEF_ENABLED"
+        ],
+        "models": [
+          {
+            "role": "embedding",
+            "name": "text-embedding-3-small"
+          },
+          {
+            "role": "synthesis",
+            "name": "claude-sonnet-4.5"
+          }
+        ],
+        "integrations": [
+          "http"
+        ]
+      },
+      "guardrails": {
+        "timeout_s": 180,
+        "retry": {
+          "max": 3,
+          "wait_ms": 2000
+        }
+      },
+      "subNodes": [
+        {
+          "id": "ingest",
+          "label": "Ingest",
+          "icon": "🌐",
+          "ai": false
+        },
+        {
+          "id": "dedup",
+          "label": "Dedup semantik",
+          "icon": "🧬",
+          "ai": true
+        },
+        {
+          "id": "synth",
+          "label": "Sintesis brief",
+          "icon": "✍️",
+          "ai": true
+        },
+        {
+          "id": "cite",
+          "label": "Citation check",
+          "icon": "✓",
+          "ai": false
+        }
+      ]
+    },
+    {
+      "id": "planner",
+      "type": "stage",
+      "label": "Planner",
+      "icon": "🧭",
+      "version": "1.0.0",
+      "position": {
+        "x": 300,
+        "y": 40
+      },
+      "defaultEnabled": true,
+      "defaultWeight": null,
+      "dependsOn": [
+        "research"
+      ],
+      "requirements": {
+        "env": [],
+        "models": [
+          {
+            "role": "planner",
+            "name": "claude-sonnet-4.5"
+          }
+        ],
+        "integrations": []
+      },
+      "guardrails": {
+        "timeout_s": 120,
+        "retry": {
+          "max": 3,
+          "wait_ms": 2000
+        }
+      },
+      "subNodes": [
+        {
+          "id": "angle",
+          "label": "Angle & struktur",
+          "icon": "✍️",
+          "ai": true
+        },
+        {
+          "id": "plan",
+          "label": "Production plan",
+          "icon": "✍️",
+          "ai": true
+        },
+        {
+          "id": "schema",
+          "label": "Validasi skema",
+          "icon": "✓",
+          "ai": false
+        }
+      ]
+    },
+    {
+      "id": "production",
+      "type": "stage",
+      "label": "Production",
+      "icon": "🏭",
+      "version": "1.1.0",
+      "position": {
+        "x": 560,
+        "y": 40
+      },
+      "defaultEnabled": true,
+      "defaultWeight": null,
+      "dependsOn": [
+        "planner"
+      ],
+      "requirements": {
+        "env": [
+          "TTS_API_KEY",
+          "S3_BUCKET"
+        ],
+        "models": [
+          {
+            "role": "text",
+            "name": "claude-sonnet-4.5"
+          }
+        ],
+        "integrations": [
+          "s3",
+          "tts"
+        ]
+      },
+      "guardrails": {
+        "timeout_s": 420,
+        "retry": {
+          "max": 3,
+          "wait_ms": 2000
+        }
+      },
+      "subNodes": [
+        {
+          "id": "router",
+          "label": "Router deliverable",
+          "icon": "🔀",
+          "ai": false
+        },
+        {
+          "id": "text",
+          "label": "Teks",
+          "icon": "✍️",
+          "ai": true
+        },
+        {
+          "id": "tts",
+          "label": "TTS",
+          "icon": "🔊",
+          "ai": true
+        },
+        {
+          "id": "render",
+          "label": "Rendering FFmpeg",
+          "icon": "⚙",
+          "ai": false
+        },
+        {
+          "id": "compose",
+          "label": "Asset compositing",
+          "icon": "⚙",
+          "ai": false
+        }
+      ]
+    },
+    {
+      "id": "qc",
+      "type": "stage",
+      "label": "QC Gate",
+      "icon": "🛡",
+      "version": "1.0.0",
+      "position": {
+        "x": 820,
+        "y": 40
+      },
+      "defaultEnabled": true,
+      "defaultWeight": null,
+      "dependsOn": [
+        "production"
+      ],
+      "requirements": {
+        "env": [],
+        "models": [
+          {
+            "role": "review",
+            "name": "claude-sonnet-4.5"
+          }
+        ],
+        "integrations": []
+      },
+      "guardrails": {
+        "timeout_s": 90,
+        "retry": {
+          "max": 3,
+          "wait_ms": 2000
+        }
+      },
+      "subNodes": [
+        {
+          "id": "rules",
+          "label": "Rule check",
+          "icon": "📏",
+          "ai": false
+        },
+        {
+          "id": "review",
+          "label": "LLM review",
+          "icon": "✍️",
+          "ai": true
+        },
+        {
+          "id": "decide",
+          "label": "Keputusan skor",
+          "icon": "✓",
+          "ai": false
+        }
+      ]
+    },
+    {
+      "id": "human",
+      "type": "stage",
+      "label": "Human Gate",
+      "icon": "🙋",
+      "version": "1.0.0",
+      "position": {
+        "x": 820,
+        "y": 230
+      },
+      "defaultEnabled": true,
+      "defaultWeight": null,
+      "dependsOn": [
+        "qc"
+      ],
+      "requirements": {
+        "env": [],
+        "models": [],
+        "integrations": []
+      },
+      "guardrails": {
+        "timeout_s": 86400,
+        "retry": {
+          "max": 3,
+          "wait_ms": 2000
+        }
+      },
+      "subNodes": [
+        {
+          "id": "wait",
+          "label": "Menunggu sign-off",
+          "icon": "⏸",
+          "ai": false
+        }
+      ]
+    },
+    {
+      "id": "publish",
+      "type": "stage",
+      "label": "Publish",
+      "icon": "📤",
+      "version": "1.0.0",
+      "position": {
+        "x": 560,
+        "y": 230
+      },
+      "defaultEnabled": true,
+      "defaultWeight": null,
+      "dependsOn": [
+        "qc"
+      ],
+      "requirements": {
+        "env": [
+          "POSTIZ_URL",
+          "POSTIZ_TOKEN"
+        ],
+        "models": [],
+        "integrations": [
+          "postiz"
+        ]
+      },
+      "guardrails": {
+        "timeout_s": 60,
+        "retry": {
+          "max": 3,
+          "wait_ms": 2000
+        }
+      },
+      "subNodes": [
+        {
+          "id": "fmt",
+          "label": "Format per platform",
+          "icon": "⚙",
+          "ai": false
+        },
+        {
+          "id": "post",
+          "label": "Kirim ke Postiz",
+          "icon": "📤",
+          "ai": false
+        }
+      ]
+    },
+    {
+      "id": "feedback",
+      "type": "stage",
+      "label": "Feedback",
+      "icon": "🔁",
+      "version": "1.0.0",
+      "position": {
+        "x": 300,
+        "y": 230
+      },
+      "defaultEnabled": true,
+      "defaultWeight": null,
+      "dependsOn": [
+        "publish"
+      ],
+      "requirements": {
+        "env": [
+          "PG_URL"
+        ],
+        "models": [
+          {
+            "role": "analysis",
+            "name": "claude-sonnet-4.5"
+          }
+        ],
+        "integrations": [
+          "postgres"
+        ]
+      },
+      "guardrails": {
+        "timeout_s": 240,
+        "retry": {
+          "max": 3,
+          "wait_ms": 2000
+        }
+      },
+      "subNodes": [
+        {
+          "id": "agg",
+          "label": "Agregasi metrik",
+          "icon": "📊",
+          "ai": false
+        },
+        {
+          "id": "pattern",
+          "label": "Analisis pola",
+          "icon": "✍️",
+          "ai": true
+        },
+        {
+          "id": "brief",
+          "label": "Feedback brief",
+          "icon": "✍️",
+          "ai": true
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "research→planner",
+      "from": "research",
+      "to": "planner",
+      "direction": "forward",
+      "contract": {
+        "name": "brief.json",
+        "schema_ref": "schemas/research_brief.v2.json"
+      },
+      "condition": {
+        "type": "always"
+      }
+    },
+    {
+      "id": "planner→production",
+      "from": "planner",
+      "to": "production",
+      "direction": "forward",
+      "contract": {
+        "name": "production_plan.json",
+        "schema_ref": "schemas/production_plan.v1.json"
+      },
+      "condition": {
+        "type": "always"
+      }
+    },
+    {
+      "id": "production→qc",
+      "from": "production",
+      "to": "qc",
+      "direction": "forward",
+      "contract": {
+        "name": "draft_bundle.json",
+        "schema_ref": "schemas/draft_bundle.v1.json"
+      },
+      "condition": {
+        "type": "always"
+      }
+    },
+    {
+      "id": "qc→human",
+      "from": "qc",
+      "to": "human",
+      "direction": "forward",
+      "contract": {
+        "name": "approved_bundle.json",
+        "schema_ref": "schemas/approved_bundle.v1.json"
+      },
+      "condition": {
+        "type": "always"
+      }
+    },
+    {
+      "id": "human→publish",
+      "from": "human",
+      "to": "publish",
+      "direction": "forward",
+      "contract": {
+        "name": "approved_bundle.json",
+        "schema_ref": "schemas/approved_bundle.v1.json"
+      },
+      "condition": {
+        "type": "always"
+      }
+    },
+    {
+      "id": "publish→feedback",
+      "from": "publish",
+      "to": "feedback",
+      "direction": "forward",
+      "contract": {
+        "name": "post_metrics.json",
+        "schema_ref": "schemas/post_metrics.v1.json"
+      },
+      "condition": {
+        "type": "always"
+      }
+    },
+    {
+      "id": "feedback→research",
+      "from": "feedback",
+      "to": "research",
+      "direction": "back",
+      "contract": {
+        "name": "feedback_brief.json",
+        "schema_ref": "schemas/feedback_brief.v2.json"
+      },
+      "condition": {
+        "type": "if_flag",
+        "flag": "feedback_loop_enabled"
+      }
+    }
+  ],
+  "policies": {
+    "stage_order": [
+      "research",
+      "planner",
+      "production",
+      "qc",
+      "human",
+      "publish",
+      "feedback"
+    ],
+    "total_weight": 100
+  }
+}

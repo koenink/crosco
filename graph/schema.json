@@ -1,0 +1,34 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": [
+    "graph_version",
+    "status",
+    "nodes",
+    "edges",
+    "policies"
+  ],
+  "properties": {
+    "graph_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "status": {
+      "enum": [
+        "active",
+        "draft",
+        "deprecated",
+        "archived"
+      ]
+    },
+    "nodes": {
+      "type": "array"
+    },
+    "edges": {
+      "type": "array"
+    },
+    "policies": {
+      "type": "object"
+    }
+  }
+}

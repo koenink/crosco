@@ -1,0 +1,20 @@
+{
+  "id": "coqui-xtts",
+  "slot": "tts",
+  "label": "Coqui XTTS (lokal)",
+  "ai": true,
+  "open_source": true,
+  "custom": false,
+  "status": "approved",
+  "n8n": {
+    "type": "n8n-nodes-base.httpRequest",
+    "params": {
+      "url": "={{$env.XTTS_URL}}"
+    }
+  },
+  "requires": {
+    "env": [
+      "XTTS_URL"
+    ]
+  }
+}

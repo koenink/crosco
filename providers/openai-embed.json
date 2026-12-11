@@ -1,0 +1,20 @@
+{
+  "id": "openai-embed",
+  "slot": "embedding",
+  "label": "OpenAI embedding",
+  "ai": true,
+  "open_source": false,
+  "custom": false,
+  "status": "approved",
+  "n8n": {
+    "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+    "params": {
+      "model": "text-embedding-3-small"
+    }
+  },
+  "requires": {
+    "env": [
+      "OPENAI_API_KEY"
+    ]
+  }
+}

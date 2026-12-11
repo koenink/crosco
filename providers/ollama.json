@@ -1,0 +1,20 @@
+{
+  "id": "ollama",
+  "slot": "llm",
+  "label": "Ollama (lokal)",
+  "ai": true,
+  "open_source": true,
+  "custom": false,
+  "status": "approved",
+  "n8n": {
+    "type": "@n8n/n8n-nodes-langchain.chainLlm",
+    "params": {
+      "model": "llama3.1"
+    }
+  },
+  "requires": {
+    "env": [
+      "OLLAMA_URL"
+    ]
+  }
+}

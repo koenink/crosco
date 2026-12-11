@@ -1,0 +1,20 @@
+{
+  "id": "bge-m3",
+  "slot": "embedding",
+  "label": "BGE-M3 (lokal)",
+  "ai": true,
+  "open_source": true,
+  "custom": false,
+  "status": "approved",
+  "n8n": {
+    "type": "n8n-nodes-base.httpRequest",
+    "params": {
+      "url": "={{$env.EMBED_URL}}"
+    }
+  },
+  "requires": {
+    "env": [
+      "EMBED_URL"
+    ]
+  }
+}

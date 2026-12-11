@@ -1,0 +1,110 @@
+(()=>{
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const W=220,H=104;let ver,G,on={},wt={},flags={feedback_loop_enabled:true},sel=null,running=null,tf={x:10,y:10,k:1};
+const node=id=>G.nodes.find(n=>n.id===id);
+function load(v){ver=v;G=JSON.parse(JSON.stringify(GRAPHS[v]));on={};wt={};G.nodes.forEach(n=>{on[n.id]=n.defaultEnabled;wt[n.id]=n.defaultWeight});sel=null;render()}
+/* weight allocator: locked / auto, largest remainder */
+function allocate(){
+  const ids=G.policies.stage_order.filter(i=>on[i]);if(!ids.length)return{w:{}};
+  const lk=ids.filter(i=>wt[i]!=null),au=ids.filter(i=>wt[i]==null),sum=lk.reduce((a,i)=>a+wt[i],0);
+  if(sum>100)return{err:"Total locked "+sum+" > 100"};
+  if(!au.length&&sum!==100)return{err:"Tanpa stage auto, total harus 100 (sekarang "+sum+")"};
+  const rest=100-sum,base=au.length?Math.floor(rest/au.length):0;let rem=au.length?rest-base*au.length:0;const w={};
+  lk.forEach(i=>w[i]=wt[i]);au.forEach(i=>{w[i]=base+(rem-->0?1:0)});return{w};
+}
+function nstat(id){if(running===id)return"running";if(!on[id])return"off";return node(id).dependsOn.some(d=>!on[d])?"blocked":"on"}
+function estat(e){if(e.condition.type==="if_flag"&&!flags[e.condition.flag])return"flag";const a=on[e.from],b=on[e.to];return a&&b?"flow":(!a&&b?"blocked":"off")}
+const LBL={on:"● ON",off:"○ OFF",blocked:"⚠ BLOCKED",running:"⚡ RUNNING"};
+function toast(m,err){const t=document.createElement("div");t.className="toast"+(err?" err":"");t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),3200)}
+function toggle(id){
+  const n=node(id);
+  if(!on[id]){const miss=n.dependsOn.filter(d=>!on[d]);if(miss.length)return toast("Ditolak: "+n.label+" butuh "+miss.map(d=>node(d).label).join(", ")+" ON.",true);on[id]=true}
+  else{on[id]=false;const d=G.nodes.filter(x=>on[x.id]&&x.dependsOn.includes(id));if(d.length)toast(n.label+" OFF → "+d.map(x=>x.label).join(", ")+" jadi BLOCKED.")}
+  const a=allocate();if(a.err){toast(a.err,true)}render();
+}
+/* geometri edge */
+function anchor(n,side){const p=n.position;return{top:[p.x+W/2,p.y,0,-1],bottom:[p.x+W/2,p.y+H,0,1],left:[p.x,p.y+H/2,-1,0],right:[p.x+W,p.y+H/2,1,0]}[side]}
+function path(e){
+  const a=node(e.from),b=node(e.to);let sa,sb;
+  if(e.direction==="back"){sa="left";sb="bottom"}
+  else{const dx=b.position.x-a.position.x,dy=b.position.y-a.position.y;
+    if(Math.abs(dx)>Math.abs(dy)){sa=dx>0?"right":"left";sb=dx>0?"left":"right"}else{sa=dy>0?"bottom":"top";sb=dy>0?"top":"bottom"}}
+  const p=anchor(a,sa),q=anchor(b,sb),k=70,c1=[p[0]+p[2]*k,p[1]+p[3]*k],c2=[q[0]+q[2]*k,q[1]+q[3]*k];
+  const m=[(p[0]+3*c1[0]+3*c2[0]+q[0])/8,(p[1]+3*c1[1]+3*c2[1]+q[1])/8];
+  return{d:`M${p[0]} ${p[1]}C${c1} ${c2} ${q[0]} ${q[1]}`,m};
+}
+function render(){
+  const al=allocate();
+  $("#vsel").innerHTML=Object.keys(GRAPHS).map(v=>`<option ${v===ver?"selected":""}>${v}</option>`).join("");
+  $("#st").innerHTML='<svg id="ed"><defs>'+["flow:#2ea043","off:#8b949e","blocked:#f85149","flag:#d29922"].map(s=>{const[a,c]=s.split(":");return`<marker id="ar-${a}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`}).join("")+"</defs>"+
+  G.edges.map(e=>{const s=estat(e),p=path(e),on_=sel&&sel.t==="e"&&sel.id===e.id;
+    return`<g><path class="ep ${s}${on_?" sel":""}" d="${p.d}" marker-end="url(#ar-${s})"/><path class="hit" data-e="${esc(e.id)}" d="${p.d}"/><text class="el" x="${p.m[0]}" y="${p.m[1]-6}">${esc(e.contract.name)}${s==="flag"?" (flag off)":""}</text></g>`}).join("")+"</svg>"+
+  G.nodes.map(n=>{const s=nstat(n.id),w=al.w&&al.w[n.id];
+    return`<div class="nd ${s}${sel&&sel.t==="n"&&sel.id===n.id?" sel":""}" data-n="${n.id}" style="left:${n.position.x}px;top:${n.position.y}px"><div class="nh"><span>${n.icon} ${esc(n.label.toUpperCase())}</span><span class="st">${LBL[s]}</span></div><div><div class="nm">${w!=null?"Bobot "+w+"%"+(wt[n.id]!=null?" 🔒":" auto"):"—"}</div><div class="bar"><i style="width:${w||0}%"></i></div></div><div class="nm">${n.subNodes.filter(x=>x.ai).length} AI · ${n.subNodes.filter(x=>!x.ai).length} non-AI · v${n.version}</div></div>`}).join("");
+  $("#st").querySelectorAll("[data-n]").forEach(el=>el.onclick=ev=>{ev.stopPropagation();sel={t:"n",id:el.dataset.n};render()});
+  $("#st").querySelectorAll("[data-e]").forEach(el=>el.onclick=ev=>{ev.stopPropagation();sel={t:"e",id:el.dataset.e};render()});
+  $("#st").style.transform=`translate(${tf.x}px,${tf.y}px) scale(${tf.k})`;
+  inspect(al);
+}
+function inspect(al){
+  const el=$("#ins");if(!sel){el.innerHTML='<h2>Inspector</h2><p class="mu">Klik node atau edge. Topologi terkunci — ubah lewat PR versi baru.</p><p class="mu" style="margin-top:8px">Edge: hijau = mengalir · abu putus = salah satu OFF · merah putus = blocked · kuning = dimatikan flag.</p>';return}
+  if(sel.t==="e"){const e=G.edges.find(x=>x.id===sel.id);el.innerHTML=`<h2>${esc(e.id)}</h2><p>Status: <b>${estat(e)}</b></p><h3>Kontrak</h3><p>${esc(e.contract.name)}<br><span class="mu">${esc(e.contract.schema_ref)}</span></p><h3>Kondisi</h3><p>${esc(e.condition.type)}${e.condition.flag?" · "+esc(e.condition.flag)+" = "+flags[e.condition.flag]:""}</p>`+
+    (e.condition.flag?`<div class="row"><button id="fl">${flags[e.condition.flag]?"Disable":"Enable"} loop</button></div>`:"")+`<div class="row"><button id="up">Aktifkan downstream</button></div>`;
+    const f=$("#fl");if(f)f.onclick=()=>{flags[e.condition.flag]=!flags[e.condition.flag];render()};$("#up").onclick=()=>toggleOn(e.to);return}
+  const n=node(sel.id),s=nstat(n.id);
+  el.innerHTML=`<h2>${n.icon} ${esc(n.label)} <small class="mu">v${n.version}</small></h2><p>Status: <b>${LBL[s]}</b></p><div class="row"><button class="pri" id="tg">${on[n.id]?"Matikan":"Nyalakan"}</button><button id="rn">▶ Run (dry)</button><button id="cg">Codegen</button></div>
+  <h3>Bobot</h3><p>${wt[n.id]==null?"auto":"locked "+wt[n.id]} → ${al.w&&al.w[n.id]!=null?al.w[n.id]+"%":"—"} <input type="number" id="wi" min="0" max="100" value="${wt[n.id]??""}" placeholder="auto"> <button id="wa">auto</button></p>
+  <h3>Sub-node</h3><ul>${n.subNodes.map(x=>`<li>${x.icon} ${esc(x.label)} <span class="${x.ai?"ai":"no"}">${x.ai?"AI":"non-AI"}</span>${x.slot?`<br><select data-s="${x.id}" aria-label="Provider ${esc(x.label)}">${provOpts(x)}</select>`:""}</li>`).join("")}</ul>
+  <h3>Depends on</h3><p>${n.dependsOn.map(d=>esc(node(d).label)).join(", ")||"—"}</p>
+  <h3>Requirements</h3><p class="mu">env: ${esc(n.requirements.env.join(", ")||"—")}<br>model: ${esc(n.requirements.models.map(m=>m.role+"="+m.name).join(", ")||"—")}</p>
+  <h3>Guardrails</h3><p class="mu">timeout ${n.guardrails.timeout_s}s · retry ${n.guardrails.retry.max}×</p>`;
+  el.querySelectorAll("[data-s]").forEach(s=>s.onchange=()=>{const x=n.subNodes.find(y=>y.id===s.dataset.s),err=Providers.check(x.slot,s.value);
+    if(err){toast(err,true);return render()}x.provider=s.value;toast(x.label+" → "+s.value+". Perubahan provider = patch bump; ekspor graf untuk PR.");render()});
+  $("#tg").onclick=()=>toggle(n.id);$("#rn").onclick=()=>dry([n.id]);$("#cg").onclick=()=>showCode(n.id);
+  $("#wi").onchange=ev=>{const v=ev.target.value;wt[n.id]=v===""?null:Math.max(0,Math.min(100,+v));const a=allocate();if(a.err){toast(a.err,true);wt[n.id]=n.defaultWeight}render()};
+  $("#wa").onclick=()=>{wt[n.id]=null;render()};
+}
+function toggleOn(id){if(!on[id])toggle(id)}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function dry(ids){
+  const list=ids.filter(i=>on[i]&&nstat(i)!=="blocked");
+  if(!list.length)return toast("Dry-run dibatalkan: stage OFF/BLOCKED.",true);
+  for(const i of list){running=i;render();await sleep(600)}running=null;render();toast("Dry-run selesai ("+list.length+" stage) — n8n tidak dipanggil.");
+}
+function modal(title,html){$("#mt").textContent=title;$("#mb").innerHTML=html;$("#md").classList.add("on")}
+function showDiff(){
+  const ks=Object.keys(GRAPHS).sort(),i=ks.indexOf(ver),pair=i>0?[ks[i-1],ks[i]]:[ks[i],ks[i+1]];
+  if(!pair[1])return toast("Hanya satu versi.",true);
+  modal("Diff versi",GraphDiff.render(GraphDiff.diff(GRAPHS[pair[0]],GRAPHS[pair[1]])));
+}
+function showCode(id){
+  const ws=id?[Codegen.stage(G,node(id))]:Codegen.all(G),bad=ws.reduce((a,w)=>a+Codegen.violations(w),0);
+  modal("Codegen n8n — v"+ver,`<p>${ws.length} workflow · pelanggaran aturan non-AI: <b class="${bad?"warn":"add"}">${bad}</b></p><ul>${ws.map(w=>`<li>${esc(w.name)} <span class="mu">${w.nodes.length} node</span></li>`).join("")}</ul><div class="row"><button class="pri" id="dl">Download JSON</button></div>${id?"<pre>"+esc(JSON.stringify(ws[0],null,2))+"</pre>":""}`);
+  $("#dl").onclick=()=>Codegen.download(id?`graph-v${ver}-${id}.json`:`graph-v${ver}-all.json`,id?ws[0]:ws);
+}
+function provOpts(x){return Providers.forSlot(x.slot).map(p=>{const ok=p.status==="approved";return`<option value="${p.id}" ${p.id===x.provider?"selected":""} ${ok?"":"disabled"}>${esc(p.label)}${p.open_source?" ⌂":""}${ok?"":" (menunggu review)"}</option>`}).join("")}
+function showProv(){
+  modal("Provider custom",`<p class="muted">Provider HTTP/webhook yang mematuhi kontrak slot. Statusnya menunggu review — baru bisa dipilih setelah di-merge lewat PR.</p>
+  <div class="row"><input id="pi" placeholder="id, mis. my-tts"><input id="pl" placeholder="Label"></div>
+  <div class="row"><select id="ps">${Object.keys(SLOTS).map(k=>`<option value="${k}">${esc(SLOTS[k].label)} (${SLOTS[k].ai?"AI":"non-AI"})</option>`).join("")}</select><input id="pe" placeholder="ENV_URL_ENDPOINT"></div>
+  <div class="row"><label><input type="checkbox" id="po"> open source</label></div>
+  <div class="row"><button class="pri" id="pg">Daftarkan</button></div>`);
+  $("#pg").onclick=()=>{const m={id:$("#pi").value.trim(),label:$("#pl").value,slot:$("#ps").value,env:$("#pe").value.trim(),oss:$("#po").checked},err=Providers.register(m);
+    if(err)return toast(err,true);Codegen.download("provider-"+m.id+".json",Providers.get(m.id));$("#md").classList.remove("on");toast("Terdaftar (menunggu review). Manifest diunduh — taruh di providers/ lewat PR.");render()};
+}
+$("#bprov").onclick=showProv;$("#bexp").onclick=()=>Codegen.download("graph-v"+ver+"-draft.json",G);
+/* pan & zoom */
+const cv=$("#cv");let pan=null;
+cv.addEventListener("pointerdown",e=>{if(e.target.closest(".nd,.hit"))return;pan={x:e.clientX-tf.x,y:e.clientY-tf.y};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener("pointermove",e=>{if(!pan)return;tf.x=e.clientX-pan.x;tf.y=e.clientY-pan.y;$("#st").style.transform=`translate(${tf.x}px,${tf.y}px) scale(${tf.k})`});
+cv.addEventListener("pointerup",()=>pan=null);
+cv.addEventListener("click",e=>{if(!e.target.closest(".nd,.hit")){sel=null;render()}});
+cv.addEventListener("wheel",e=>{e.preventDefault();const r=cv.getBoundingClientRect(),k=Math.max(.3,Math.min(2,tf.k*(e.deltaY<0?1.1:.9))),mx=e.clientX-r.left,my=e.clientY-r.top;tf.x=mx-(mx-tf.x)*k/tf.k;tf.y=my-(my-tf.y)*k/tf.k;tf.k=k;$("#st").style.transform=`translate(${tf.x}px,${tf.y}px) scale(${tf.k})`},{passive:false});
+function fit(){const r=cv.getBoundingClientRect();tf.k=Math.min(1,(r.width-20)/1080,(r.height-20)/360);tf.x=10;tf.y=10}
+$("#vsel").onchange=e=>load(e.target.value);
+$("#bdiff").onclick=showDiff;$("#bcode").onclick=()=>showCode(null);$("#brun").onclick=()=>dry(G.policies.stage_order);
+$("#bfit").onclick=()=>{fit();render()};$("#mx").onclick=()=>$("#md").classList.remove("on");
+$("#md").onclick=e=>{if(e.target.id==="md")$("#md").classList.remove("on")};
+addEventListener("keydown",e=>{if(e.key==="Escape")$("#md").classList.remove("on")});
+const ks=Object.keys(GRAPHS).sort();fit();load(ks[ks.length-1]);
+})();
