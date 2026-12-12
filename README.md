@@ -29,3 +29,12 @@ Bootstrap admin: `PASSWORD='min-12-karakter' DATABASE_URL=… npm run create-use
 
 ## Feedback loop (Fase 3 — sisi control plane)
 n8n (execution plane) mengirim: `POST /metrics` (kontrak post_metrics.v1), `POST /memory` (hipotesis + embedding opsional + `embedding_model`), `POST /memory/search` (kueri vektor, cosine via pgvector). Control plane hanya menyimpan, mengagregasi (ER, outlier IQR) dan menyajikan — tanpa memanggil model. Hipotesis harus di-promote reviewer/admin (bukan pembuatnya) sebelum masuk `GET /feedback/brief` (kontrak feedback_brief.v2), yang hanya terisi bila flag `feedback_loop_enabled` ON (default OFF). Embedding tanpa dimensi tetap; konsistensi dijaga per `embedding_model`. SQL: `server/sql/004_feedback.sql`. UI: tombol 📈 Insight.
+
+## Uji end-to-end
+```
+docker compose up -d                      # db + api + n8n-sim
+DATABASE_URL=postgres://postgres:dev@localhost:5432/factory npm run seed
+PASSWORD='min-12-karakter' DATABASE_URL=… npm run create-user -- admin@contoh.id admin
+E2E_ADMIN_EMAIL=admin@contoh.id E2E_ADMIN_PASSWORD='min-12-karakter' npm run e2e
+```
+`n8n-sim` meniru protokol webhook/callback (SIM_FAIL / SIM_BAD untuk simulasi gagal / output melanggar kontrak). Itu BUKAN n8n nyata: workflow hasil codegen masih perlu diuji di instance n8n sungguhan (impor, credential Header Auth, expression `$('Trigger')…`). E2E membuat user & versi — pakai DB scratch.
