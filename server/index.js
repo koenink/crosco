@@ -1,8 +1,8 @@
 /* API tipis control plane. Auth: Bearer token (server/auth.js); AUTH_STUB=1 hanya untuk dev. Tidak memanggil LLM/platform API. */
 const http=require("http"),{Pool}=require("pg"),core=require("./core");
-const auth=require("./auth"),LIM=auth.limiter(5,900000);
+const mx=require("./metrics"),auth=require("./auth"),LIM=auth.limiter(5,900000);
 const pool=new Pool({connectionString:process.env.DATABASE_URL}),U=/^[0-9a-f-]{36}$/i;
-const CORS={"access-control-allow-origin":process.env.ALLOW_ORIGIN||"*","access-control-allow-headers":"content-type,x-user-id,x-role","access-control-allow-methods":"GET,POST,OPTIONS"};
+const CORS={"access-control-allow-origin":process.env.ALLOW_ORIGIN||"*","access-control-allow-headers":"content-type,x-user-id,x-role","access-control-allow-methods":"GET,POST,PUT,OPTIONS"};
 const send=(r,c,o)=>{r.writeHead(c,{"content-type":"application/json",...CORS});r.end(JSON.stringify(o))};
 const read=q=>new Promise((ok,no)=>{let d="";q.on("data",c=>{d+=c;if(d.length>1048576)q.destroy()});q.on("end",()=>{try{ok(d?JSON.parse(d):{})}catch(e){no(e)}})});
 const fail=(c,m)=>Object.assign(new Error(m),{code_:c});
@@ -48,6 +48,29 @@ async function handle(q,s){
   if(m==="POST"&&p[0]==="users"){need("manage_users");const b=await read(q),em=String(b.email||"").trim().toLowerCase(),rl=b.roles;
     if(!/^[^@\s]+@[^@\s]+$/.test(em)||String(b.password||"").length<12||!Array.isArray(rl)||!rl.length||rl.some(r=>!auth.ROLES.includes(r)))throw fail(422,"email valid, password min 12 karakter, roles dari "+auth.ROLES.join("/"));
     const r=await pool.query("insert into users(email,password_hash,roles) values($1,$2,$3) returning id",[em,auth.hashPassword(b.password),rl]);await aud(pool,u,"user_create",null,{user:r.rows[0].id,roles:rl});return send(s,201,{id:r.rows[0].id,email:em,roles:rl})}
+  if(m==="POST"&&p[0]==="metrics"&&!p[1]){need("ingest_metrics");const b=await read(q),er=core.validateAgainst("schemas/post_metrics.v1.json",b);
+    if(er.length)throw fail(422,"kontrak post_metrics.v1: "+er.slice(0,3).join("; "));if(isNaN(Date.parse(b.collected_at)))throw fail(422,"collected_at bukan tanggal ISO");
+    const r=await pool.query("insert into post_metrics(post_id,platform,collected_at,metrics) values($1,$2,$3,$4) on conflict do nothing returning id",[b.post_id,b.platform,b.collected_at,b.metrics]);return send(s,r.rowCount?201:200,{stored:!!r.rowCount})}
+  if(m==="GET"&&p[0]==="metrics"&&p[1]==="summary"){need("read");const d=Math.max(1,Math.min(365,+url.searchParams.get("days")||30));
+    const r=await pool.query("select distinct on (post_id) post_id,platform,metrics,collected_at from post_metrics where collected_at>now()-($1||' days')::interval order by post_id,collected_at desc",[String(d)]);return send(s,200,{days:d,...mx.aggregate(r.rows)})}
+  if(m==="POST"&&p[0]==="memory"&&!p[1]){need("memory_write");const b=await read(q),er=mx.validateMemory(b);if(er.length)throw fail(422,er.join("; "));
+    const r=await pool.query("insert into memory_store(statement,evidence,confidence,post_ids,embedding,embedding_model,created_by) values($1,$2,$3,$4,$5::vector,$6,$7) returning id",[b.statement,b.evidence||"",b.confidence,b.post_ids||[],b.embedding?mx.toVector(b.embedding):null,b.embedding?b.embedding_model:null,u]);
+    await aud(pool,u,"memory_add",null,{memory:r.rows[0].id});return send(s,201,{id:r.rows[0].id,status:"proposed"})}
+  if(m==="GET"&&p[0]==="memory"&&!p[1]){need("read");const st=url.searchParams.get("status");if(st&&!["proposed","promoted","rejected"].includes(st))throw fail(422,"status tidak valid");
+    return send(s,200,(await pool.query("select id,statement,evidence,confidence,post_ids,status,embedding_model,created_at from memory_store "+(st?"where status=$1 ":"")+"order by created_at desc limit 50",st?[st]:[])).rows)}
+  if(m==="POST"&&p[0]==="memory"&&p[1]==="search"){need("read");const b=await read(q),er=mx.validateMemory({statement:"x",confidence:0,embedding:b.embedding,embedding_model:b.embedding_model});if(er.length||!b.embedding)throw fail(422,er.join("; ")||"embedding wajib");
+    const k=Math.max(1,Math.min(20,+b.k||5));try{return send(s,200,(await pool.query("select id,statement,evidence,confidence,status,embedding<=>$1::vector as distance from memory_store where embedding_model=$2 and embedding is not null order by distance limit $3",[mx.toVector(b.embedding),b.embedding_model,k])).rows)}
+    catch(e){if(/different vector dimensions/.test(e.message))throw fail(422,"dimensi embedding tidak sama dengan yang tersimpan untuk model ini");throw e}}
+  if(m==="POST"&&p[0]==="memory"&&p[2]==="decide"){need("promote");const d=(await read(q)).decision;if(!["promote","reject"].includes(d))throw fail(422,"decision: promote|reject");
+    return send(s,200,await tx(async c=>{const r=(await c.query("select * from memory_store where id=$1 for update",[p[1]])).rows[0];if(!r)throw fail(404,"tidak ada");if(r.status!=="proposed")throw fail(409,"sudah "+r.status);
+      if(r.created_by===u)throw fail(403,"pembuat tidak boleh memutuskan hipotesisnya sendiri");
+      await c.query("update memory_store set status=$2,decided_by=$3,decided_at=now() where id=$1",[r.id,d==="promote"?"promoted":"rejected",u]);await aud(c,u,"memory_"+d,null,{memory:r.id});return{ok:true}}))}
+  if(m==="GET"&&p[0]==="feedback"&&p[1]==="brief"){need("read");const en=(await pool.query("select value from flags where key='feedback_loop_enabled'")).rows[0];
+    if(!en||!en.value)return send(s,200,{enabled:false,brief:null});
+    const r=await pool.query("select statement,evidence,confidence,post_ids from memory_store where status='promoted' order by decided_at desc limit 10"),f=core.buildFeedbackBrief(r.rows);
+    if(f.errors.length)throw fail(500,"brief tidak sesuai kontrak: "+f.errors[0]);return send(s,200,{enabled:true,brief:f.brief})}
+  if(m==="PUT"&&p[0]==="flags"){need("flags");if(p[1]!=="feedback_loop_enabled")throw fail(404,"flag tidak dikenal");const v=(await read(q)).value;if(typeof v!=="boolean")throw fail(422,"value harus boolean");
+    await pool.query("update flags set value=$2,updated_by=$3,updated_at=now() where key=$1",[p[1],v,u]);await aud(pool,u,"flag_set",null,{key:p[1],value:v});return send(s,200,{key:p[1],value:v})}
   if(p[0]==="runs"&&p[1]&&!U.test(p[1]))throw fail(404,"run tidak ada");
   if(m==="POST"&&p[0]==="runs"&&p[2]==="callback"){const b=await read(q),r=(await pool.query("select * from runs where id=$1",[p[1]])).rows[0];
     if(!r||!core.tokenOk(q.headers["x-run-token"],r.token_hash))throw fail(403,"token run tidak valid");

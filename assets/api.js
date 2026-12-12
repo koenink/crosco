@@ -16,5 +16,7 @@ const logout=()=>{cfg.token="";cfg.roles=[];save()};
 window.Api={cfg,load,save,login,logout,
   list:()=>call("GET","/versions"),get:id=>call("GET","/versions/"+id),create:g=>call("POST","/versions",{graph:g}),
   approve:(id,d)=>call("POST","/versions/"+id+"/approve",{decision:d}),activate:id=>call("POST","/versions/"+id+"/activate",{}),rollback:id=>call("POST","/versions/"+id+"/rollback",{}),
-  run:(stage,input)=>call("POST","/runs",{stage,input}),runs:stage=>call("GET","/runs?stage="+encodeURIComponent(stage))};
+  run:(stage,input)=>call("POST","/runs",{stage,input}),runs:stage=>call("GET","/runs?stage="+encodeURIComponent(stage)),
+  brief:()=>call("GET","/feedback/brief"),summary:()=>call("GET","/metrics/summary"),memory:s=>call("GET","/memory?status="+s),
+  decide:(id,d)=>call("POST","/memory/"+id+"/decide",{decision:d}),flag:v=>call("PUT","/flags/feedback_loop_enabled",{value:v})};
 })();

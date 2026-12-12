@@ -127,6 +127,20 @@ function showContract(e){
   $("#cv2").onclick=()=>{let v;try{v=JSON.parse($("#ct").value)}catch(x){return toast("Bukan JSON valid",true)}const er=Contracts.schema(s,v);
     $("#co").innerHTML=er.length?"<ul>"+er.map(x=>`<li class="warn">${esc(x)}</li>`).join("")+"</ul>":'<p class="add">✓ Sesuai kontrak</p>'};
 }
+async function showInsight(){
+  modal("Insight & feedback loop",'<p class="muted">Memuat…</p>');
+  try{const [b,sm,mm]=await Promise.all([Api.brief(),Api.summary(),Api.memory("proposed")]);
+    flags.feedback_loop_enabled=b.enabled;render();const pc=x=>(x*100).toFixed(2)+"%",pl=Object.keys(sm.platforms);
+    $("#mb").innerHTML=`<p>Loop feedback: <b class="${b.enabled?"add":"warn"}">${b.enabled?"AKTIF":"MATI"}</b> <button id="fl2">${b.enabled?"Matikan":"Aktifkan"}</button></p>
+    <h4>Metrik ${sm.days} hari terakhir</h4>${pl.length?"<ul>"+pl.map(k=>`<li>${esc(k)}: ${sm.platforms[k].posts} post · ${sm.platforms[k].impressions} impresi · ER ${pc(sm.platforms[k].er)}</li>`).join("")+"</ul>":'<p class="muted">Belum ada metrik.</p>'}
+    ${sm.outliers.length?"<h4>Outlier</h4><ul>"+sm.outliers.map(o=>`<li class="${o.kind==="high"?"add":"warn"}">${esc(o.post_id)} (${esc(o.platform)}) ${o.kind} · ${pc(o.rate)}</li>`).join("")+"</ul>":""}
+    <h4>Hipotesis menunggu keputusan</h4>${mm.length?"<ul>"+mm.map(h=>`<li>${esc(h.statement)} <small class="muted">conf ${h.confidence}</small><br><button data-a="promote" data-id="${h.id}">Promote</button><button data-a="reject" data-id="${h.id}">Reject</button></li>`).join("")+"</ul>":'<p class="muted">Tidak ada.</p>'}
+    ${b.brief?"<h4>Feedback brief aktif</h4><pre>"+esc(JSON.stringify(b.brief,null,2))+"</pre>":""}`;
+    $("#fl2").onclick=async()=>{try{await Api.flag(!b.enabled);showInsight()}catch(e){toast(e.message,true)}};
+    $("#mb").querySelectorAll("[data-a]").forEach(x=>x.onclick=async()=>{try{await Api.decide(x.dataset.id,x.dataset.a);toast("Berhasil: "+x.dataset.a);showInsight()}catch(e){toast(e.message,true)}});
+  }catch(e){$("#mb").innerHTML=`<p class="warn">${esc(e.message)}</p>`}
+}
+$("#bins").onclick=()=>Api.cfg.token?showInsight():toast("Masuk dulu lewat ☁ Server",true);
 function provOpts(x){return Providers.forSlot(x.slot).map(p=>{const ok=p.status==="approved";return`<option value="${p.id}" ${p.id===x.provider?"selected":""} ${ok?"":"disabled"}>${esc(p.label)}${p.open_source?" ⌂":""}${ok?"":" (menunggu review)"}</option>`}).join("")}
 function showProv(){
   modal("Provider custom",`<p class="muted">Provider HTTP/webhook yang mematuhi kontrak slot. Statusnya menunggu review — baru bisa dipilih setelah di-merge lewat PR.</p>

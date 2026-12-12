@@ -26,3 +26,6 @@ Bootstrap admin: `PASSWORD='min-12-karakter' DATABASE_URL=… npm run create-use
 
 ## Kontrak payload
 `schemas/*.v*.json` (subset JSON Schema) + `schemas/fixtures/*.json` (contoh valid & invalid). Ditegakkan di: UI (edge → **Uji kontrak**), `validateGraph` (schema_ref harus ada), `/runs` (input vs edge masuk) dan callback run (output vs edge keluar; tak sesuai → run `failed`). Ubah skema → `npm run embed` → `npm test`. `Contracts.compat()` mendeteksi perubahan breaking.
+
+## Feedback loop (Fase 3 — sisi control plane)
+n8n (execution plane) mengirim: `POST /metrics` (kontrak post_metrics.v1), `POST /memory` (hipotesis + embedding opsional + `embedding_model`), `POST /memory/search` (kueri vektor, cosine via pgvector). Control plane hanya menyimpan, mengagregasi (ER, outlier IQR) dan menyajikan — tanpa memanggil model. Hipotesis harus di-promote reviewer/admin (bukan pembuatnya) sebelum masuk `GET /feedback/brief` (kontrak feedback_brief.v2), yang hanya terisi bila flag `feedback_loop_enabled` ON (default OFF). Embedding tanpa dimensi tetap; konsistensi dijaga per `embedding_model`. SQL: `server/sql/004_feedback.sql`. UI: tombol 📈 Insight.

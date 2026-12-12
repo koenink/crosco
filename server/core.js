@@ -39,6 +39,12 @@ function checkPayload(graph,stage,dir,val){
   if(!e)return[];const s=SCH(e.contract.schema_ref);if(!s)return["schema tidak ditemukan: "+e.contract.schema_ref];
   return Contracts.schema(s,val).map(x=>e.contract.name+" "+x);
 }
+const validateAgainst=(ref,v)=>{const s=SCH(ref);return s?Contracts.schema(s,v):["schema tidak ditemukan: "+ref]};
+function buildFeedbackBrief(rows){
+  if(!rows.length)return{brief:null,errors:[]};
+  const brief={hypotheses:rows.map(r=>({statement:r.statement,evidence:r.evidence||"",confidence:r.confidence})),based_on_posts:[...new Set(rows.flatMap(r=>r.post_ids||[]))]};
+  return{brief,errors:validateAgainst("schemas/feedback_brief.v2.json",brief)};
+}
 function validateRun(graph,stage,input){
   const n=graph.nodes.find(x=>x.id===stage);if(!n)return{err:"stage tidak ada di graf aktif"};
   if(input===undefined)input={};
@@ -57,4 +63,4 @@ const tokenOk=(t,h)=>{if(!t||!h)return false;const a=Buffer.from(sha(t)),b=Buffe
 const buildDispatch=(run,graph,env)=>({url:env.n8n.replace(/\/+$/,"")+"/webhook/cf/"+run.stage,
   headers:{"content-type":"application/json","x-cf-secret":env.secret},
   body:JSON.stringify({run_id:run.id,stage:run.stage,graph_version:graph.graph_version,graph_hash:hash(graph),input:run.input,callback_url:env.pub.replace(/\/+$/,"")+"/runs/"+run.id+"/callback",run_token:run.token})});
-module.exports={hash,validateGraph,checkBump,activationCheck,validateRun,checkPayload,newToken,tokenOk,buildDispatch};
+module.exports={hash,validateGraph,checkBump,activationCheck,validateRun,validateAgainst,buildFeedbackBrief,checkPayload,newToken,tokenOk,buildDispatch};

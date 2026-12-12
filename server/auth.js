@@ -20,7 +20,7 @@ function verifyPassword(pw,stored){
   const [k,s,h]=String(stored).split("$");if(k!=="scrypt"||!s||!h)return false;
   const a=crypto.scryptSync(pw,s,64),b=Buffer.from(h,"hex");return a.length===b.length&&crypto.timingSafeEqual(a,b);
 }
-const PERMS={read:["author","reviewer","operator","admin"],create:["author","admin"],approve:["reviewer","admin"],activate:["admin"],rollback:["admin"],run:["operator","admin"],manage_users:["admin"]};
+const PERMS={read:["author","reviewer","operator","admin"],create:["author","admin"],approve:["reviewer","admin"],activate:["admin"],rollback:["admin"],run:["operator","admin"],manage_users:["admin"],ingest_metrics:["operator","admin"],memory_write:["operator","admin"],promote:["reviewer","admin"],flags:["admin"]};
 const ROLES=["author","reviewer","operator","admin"];
 const can=(roles,a)=>!!PERMS[a]&&(roles||[]).some(r=>PERMS[a].includes(r));
 function limiter(max,win){const m=new Map();return{hit(k,now=Date.now()){const a=(m.get(k)||[]).filter(t=>now-t<win);if(a.length>=max){m.set(k,a);return false}a.push(now);m.set(k,a);return true}}}
